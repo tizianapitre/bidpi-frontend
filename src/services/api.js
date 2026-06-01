@@ -1,11 +1,8 @@
 import axios from 'axios';
+import { API_BASE_URL } from '../config';
 import { getToken } from '../utils/storage';
 
-// Cambiar la IP según el entorno:
-// - Emulador Android: http://10.0.2.2:8080
-// - Simulador iOS / web: http://localhost:8080
-// - Dispositivo físico: http://<IP_LOCAL>:8080
-const BASE_URL = 'http://10.0.2.2:8080';
+const BASE_URL = API_BASE_URL;
 
 const api = axios.create({
   baseURL: BASE_URL,

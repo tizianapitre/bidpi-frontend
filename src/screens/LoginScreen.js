@@ -41,10 +41,19 @@ export default function LoginScreen({ navigation }) {
       await login(email.trim(), password);
       navigation.replace('Main');
     } catch (err) {
+      const isNetworkIssue =
+        !err.status &&
+        (err.raw?.code === 'ECONNABORTED' ||
+          err.message?.toLowerCase().includes('timeout') ||
+          err.message?.toLowerCase().includes('network error'));
+
       const msg =
         err.status === 401
           ? 'Email o contraseña incorrectos.'
-          : err.message || 'Error al iniciar sesión. Verificá tu conexión.';
+          : isNetworkIssue
+          ? 'No se pudo conectar con el servidor. Verificá que el backend esté corriendo y que el celular esté en la misma red WiFi.'
+          : err.message || 'Error al iniciar sesión. Intentá de nuevo.';
+
       Alert.alert('Error', msg);
     } finally {
       setLoading(false);

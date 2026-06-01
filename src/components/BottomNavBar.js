@@ -3,31 +3,40 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors, typography } from '../theme';
 
-export default function BottomNavBar({ navigation }) {
-  const goHome = () => {
-    if (navigation) {
-      navigation.getParent()
-        ? navigation.getParent().navigate('Main')
-        : navigation.navigate('Home');
-    }
+const ITEMS = [
+  { key: 'home',     label: 'Home',     iconActive: 'home',         iconInactive: 'home',           screen: 'Home' },
+  { key: 'subastas', label: 'Subastas', iconActive: 'gavel',        iconInactive: 'gavel',          screen: 'Home' },
+  { key: 'perfil',   label: 'Perfil',   iconActive: 'person',       iconInactive: 'person-outline', screen: 'Profile' },
+];
+
+export default function BottomNavBar({ navigation, activeTab = 'home' }) {
+  const handlePress = (screen) => {
+    if (!navigation) return;
+    navigation.navigate(screen);
   };
 
   return (
     <View style={styles.nav}>
-      <TouchableOpacity style={styles.navItem} activeOpacity={0.7}>
-        <MaterialIcons name="gavel" size={24} color={colors.textMuted} />
-        <Text style={styles.navLabel}>Subastas</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.navItemHome} onPress={goHome} activeOpacity={0.8}>
-        <MaterialIcons name="home" size={26} color={colors.primaryContainer} />
-        <Text style={styles.navLabelHome}>Home</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity style={styles.navItem} activeOpacity={0.7}>
-        <MaterialIcons name="person-outline" size={24} color={colors.textMuted} />
-        <Text style={styles.navLabel}>Perfil</Text>
-      </TouchableOpacity>
+      {ITEMS.map((item) => {
+        const active = activeTab === item.key;
+        return (
+          <TouchableOpacity
+            key={item.key}
+            style={[styles.item, active && styles.itemActive]}
+            onPress={() => handlePress(item.screen)}
+            activeOpacity={0.75}
+          >
+            <MaterialIcons
+              name={active ? item.iconActive : item.iconInactive}
+              size={24}
+              color={active ? colors.primaryContainer : colors.textMuted}
+            />
+            <Text style={[styles.label, active && styles.labelActive]}>
+              {item.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 }
@@ -40,41 +49,36 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    paddingVertical: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    shadowColor: '#191C1D',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 12,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
   },
-  navItem: {
+  item: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-  },
-  navLabel: {
-    fontSize: 10,
-    fontWeight: typography.fontWeightSemiBold,
-    color: colors.textMuted,
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
-  },
-  navItemHome: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(15,163,177,0.08)',
-    borderRadius: 16,
     paddingVertical: 8,
-    marginHorizontal: 8,
+    paddingHorizontal: 8,
+    borderRadius: 16,
+    gap: 3,
   },
-  navLabelHome: {
+  itemActive: {
+    backgroundColor: 'rgba(15,163,177,0.1)',
+  },
+  label: {
     fontSize: 10,
     fontWeight: typography.fontWeightBold,
-    color: colors.primaryContainer,
-    letterSpacing: 0.3,
+    color: colors.textMuted,
+    letterSpacing: 0.5,
     textTransform: 'uppercase',
+  },
+  labelActive: {
+    color: colors.primaryContainer,
   },
 });

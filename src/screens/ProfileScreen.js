@@ -1,0 +1,367 @@
+import { MaterialIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import BottomNavBar from '../components/BottomNavBar';
+import { useAuth } from '../context/AuthContext';
+import { getMe } from '../services/authService';
+import { colors, spacing, typography } from '../theme';
+
+const PAIS_MAP = {
+  54: 'Argentina',
+  55: 'Brasil',
+  56: 'Chile',
+  595: 'Paraguay',
+  598: 'Uruguay',
+  1: 'Estados Unidos',
+  34: 'España',
+  52: 'México',
+};
+
+const CAT_LABELS = {
+  comun:    'Socio Común',
+  especial: 'Socio Especial',
+  plata:    'Socio Plata',
+  oro:      'Socio Oro',
+  platino:  'Socio Platino',
+};
+
+export default function ProfileScreen({ navigation }) {
+  const { user } = useAuth();
+  const [profile, setProfile] = useState(null);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+
+  useEffect(() => {
+    getMe()
+      .then(setProfile)
+      .catch(() => setProfile(null))
+      .finally(() => setLoadingProfile(false));
+  }, []);
+
+  const nombre    = profile?.nombre    ?? user?.nombre    ?? '—';
+  const documento = profile?.documento ?? '—';
+  const direccion = profile?.direccion ?? '—';
+  const numeroPais = profile?.numeroPais;
+  const pais      = numeroPais ? (PAIS_MAP[numeroPais] ?? `+${numeroPais}`) : '—';
+  const categoria = profile?.categoria ?? user?.categoria ?? null;
+  const catLabel  = categoria ? (CAT_LABELS[categoria] ?? categoria) : 'Socio';
+  const inicial   = nombre.charAt(0).toUpperCase();
+
+  const handleComingSoon = (feature) => {
+    Alert.alert('Próximamente', `${feature} estará disponible en la próxima versión.`);
+  };
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <View style={styles.topSpacer} />
+        <Text style={styles.topLogo}>bidpi</Text>
+        <View style={styles.avatarSmall}>
+          <Text style={styles.avatarSmallText}>{inicial}</Text>
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Héroe de perfil */}
+        <View style={styles.hero}>
+          <LinearGradient
+            colors={['#0FA3B1', '#81DC5A']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.avatarRing}
+          >
+            <View style={styles.avatarInner}>
+              <Text style={styles.avatarInitial}>{inicial}</Text>
+            </View>
+          </LinearGradient>
+
+          <Text style={styles.heroName}>{nombre}</Text>
+
+          <View style={styles.categoryBadge}>
+            <MaterialIcons name="stars" size={14} color="#267200" style={{ marginRight: 5 }} />
+            <Text style={styles.categoryBadgeText}>{catLabel}</Text>
+          </View>
+        </View>
+
+        {/* Datos del usuario */}
+        {loadingProfile ? (
+          <View style={styles.loadingRow}>
+            <ActivityIndicator size="small" color={colors.primaryContainer} />
+            <Text style={styles.loadingText}>Cargando datos...</Text>
+          </View>
+        ) : (
+          <View style={styles.dataCard}>
+            <View style={styles.dataRow}>
+              <Text style={styles.dataLabel}>Documento</Text>
+              <Text style={styles.dataValue}>{documento}</Text>
+            </View>
+            <View style={styles.separator} />
+            <View style={styles.dataRow}>
+              <Text style={styles.dataLabel}>País</Text>
+              <Text style={styles.dataValue}>{pais}</Text>
+            </View>
+            <View style={styles.separator} />
+            <View style={styles.dataRow}>
+              <Text style={styles.dataLabel}>Dirección</Text>
+              <Text style={styles.dataValue} numberOfLines={1}>{direccion}</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Botones de acción */}
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={styles.actionWrapper}
+            onPress={() => handleComingSoon('Mis Métodos de Pago')}
+            activeOpacity={0.88}
+          >
+            <LinearGradient
+              colors={['#0FA3B1', '#81DC5A']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.actionBtn}
+            >
+              <MaterialIcons name="payment" size={20} color="#fff" style={styles.actionIcon} />
+              <Text style={styles.actionBtnText}>Mis Métodos de Pago</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionWrapper}
+            onPress={() => handleComingSoon('Solicitar publicar artículo')}
+            activeOpacity={0.88}
+          >
+            <LinearGradient
+              colors={['#0FA3B1', '#81DC5A']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.actionBtn}
+            >
+              <MaterialIcons name="add-box" size={20} color="#fff" style={styles.actionIcon} />
+              <Text style={styles.actionBtnText}>Solicitar publicar artículo</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionWrapper}
+            onPress={() => handleComingSoon('Ver mis solicitudes')}
+            activeOpacity={0.88}
+          >
+            <LinearGradient
+              colors={['#0FA3B1', '#81DC5A']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.actionBtn}
+            >
+              <MaterialIcons name="list-alt" size={20} color="#fff" style={styles.actionIcon} />
+              <Text style={styles.actionBtnText}>Ver mis solicitudes</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+
+      <BottomNavBar navigation={navigation} activeTab="perfil" />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+  scroll: { paddingBottom: spacing.huge },
+
+  // Top bar
+  topBar: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xxl,
+    backgroundColor: 'rgba(248,249,250,0.9)',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  topSpacer: { width: 40 },
+  topLogo: {
+    fontSize: 22,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.primaryContainer,
+    letterSpacing: -0.5,
+  },
+  avatarSmall: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarSmallText: {
+    color: '#fff',
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightExtraBold,
+  },
+
+  // Hero
+  hero: {
+    alignItems: 'center',
+    paddingTop: spacing.xxxl,
+    paddingBottom: spacing.xxl,
+  },
+  avatarRing: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    padding: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xl,
+    shadowColor: '#0FA3B1',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  avatarInner: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 9999,
+    backgroundColor: colors.surfaceContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: '#fff',
+  },
+  avatarInitial: {
+    fontSize: 40,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.primaryContainer,
+    letterSpacing: -1,
+  },
+  heroName: {
+    fontSize: typography.fontSize2XL,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+    letterSpacing: -0.5,
+    marginBottom: spacing.md,
+  },
+  categoryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#99F670',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 6,
+    borderRadius: 9999,
+    shadowColor: '#267200',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  categoryBadgeText: {
+    fontSize: 11,
+    fontWeight: typography.fontWeightExtraBold,
+    color: '#267200',
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+
+  // Loading
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xxl,
+    marginHorizontal: spacing.xxl,
+  },
+  loadingText: {
+    fontSize: typography.fontSizeSM,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeightMedium,
+  },
+
+  // Datos
+  dataCard: {
+    backgroundColor: '#fff',
+    marginHorizontal: spacing.xxl,
+    borderRadius: 20,
+    paddingHorizontal: spacing.xxl,
+    paddingVertical: spacing.lg,
+    marginBottom: spacing.xxl,
+    shadowColor: '#191C1D',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  dataRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+  },
+  dataLabel: {
+    fontSize: 10,
+    fontWeight: typography.fontWeightBold,
+    color: colors.textMuted,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  dataValue: {
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightSemiBold,
+    color: colors.textPrimary,
+    maxWidth: '60%',
+    textAlign: 'right',
+  },
+  separator: {
+    height: 1,
+    backgroundColor: 'rgba(188,201,203,0.25)',
+  },
+
+  // Botones
+  actions: {
+    paddingHorizontal: spacing.xxl,
+    gap: spacing.md,
+    marginBottom: spacing.xxl,
+  },
+  actionWrapper: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    shadowColor: '#0FA3B1',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  actionBtn: {
+    height: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+  },
+  actionIcon: { marginRight: spacing.sm },
+  actionBtnText: {
+    color: '#fff',
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightExtraBold,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+});

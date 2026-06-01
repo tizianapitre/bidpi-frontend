@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AuctionCard from '../components/AuctionCard';
+import BottomNavBar from '../components/BottomNavBar';
 import { useAuth } from '../context/AuthContext';
 import { listAuctions } from '../services/auctionService';
 import { colors, spacing, typography } from '../theme';
@@ -184,28 +185,7 @@ export default function HomeScreen({ navigation }) {
       )}
 
       {/* Barra de navegación inferior */}
-      <View style={styles.bottomNav}>
-        <TouchableOpacity style={styles.navItem} activeOpacity={0.7}>
-          <MaterialIcons name="gavel" size={24} color={colors.textMuted} />
-          <Text style={styles.navLabel}>Subastas</Text>
-        </TouchableOpacity>
-
-        <View style={styles.navItemCenter}>
-          <LinearGradient
-            colors={['#0FA3B1', '#81DC5A']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.navHomeCircle}
-          >
-            <MaterialIcons name="home" size={28} color="#fff" />
-          </LinearGradient>
-        </View>
-
-        <TouchableOpacity style={styles.navItem} activeOpacity={0.7}>
-          <MaterialIcons name="person-outline" size={24} color={colors.textMuted} />
-          <Text style={styles.navLabel}>Perfil</Text>
-        </TouchableOpacity>
-      </View>
+      <BottomNavBar navigation={navigation} activeTab="home" />
     </SafeAreaView>
   );
 }
@@ -339,48 +319,4 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
 
-  // Bottom nav
-  bottomNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: '#fff',
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingVertical: spacing.md,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  navItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  navLabel: {
-    fontSize: 10,
-    fontWeight: typography.fontWeightSemiBold,
-    color: colors.textMuted,
-    letterSpacing: 0.3,
-  },
-  navItemCenter: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navHomeCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0FA3B1',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-  },
 });

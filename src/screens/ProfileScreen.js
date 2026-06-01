@@ -171,6 +171,22 @@ export default function ProfileScreen({ navigation }) {
               <Text style={styles.actionBtnText}>Ver mis solicitudes</Text>
             </LinearGradient>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionWrapper}
+            onPress={() => navigation.navigate('Penalties')}
+            activeOpacity={0.88}
+          >
+            <LinearGradient
+              colors={['#0FA3B1', '#81DC5A']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.actionBtn}
+            >
+              <MaterialIcons name="warning" size={20} color="#fff" style={styles.actionIcon} />
+              <Text style={styles.actionBtnText}>Pagar multas</Text>
+            </LinearGradient>
+          </TouchableOpacity>
         </View>
       </ScrollView>
 

@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
 import AuctionDetailScreen from '../screens/AuctionDetailScreen';
+import AuctionItemDetailScreen from '../screens/AuctionItemDetailScreen';
 import CurrentItemScreen from '../screens/CurrentItemScreen';
 import HomeScreen from '../screens/HomeScreen';
 import { colors } from '../theme';
@@ -18,7 +19,8 @@ export default function MainNavigator() {
       }}
     >
       <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="AuctionDetail" component={AuctionDetailScreen} options={{ title: 'Detalle de subasta' }} />
+      <Stack.Screen name="AuctionDetail" component={AuctionDetailScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AuctionItemDetail" component={AuctionItemDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="CurrentItem" component={CurrentItemScreen} options={{ title: 'Sala de pujas' }} />
     </Stack.Navigator>
   );

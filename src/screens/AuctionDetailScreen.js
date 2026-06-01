@@ -1,242 +1,443 @@
+import { MaterialIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import Button from '../components/Button';
-import { getAuction } from '../services/auctionService';
-import { colors, radii, shadows, spacing, typography } from '../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import BottomNavBar from '../components/BottomNavBar';
+import { useAuth } from '../context/AuthContext';
+import { getAuction, getCatalog } from '../services/auctionService';
+import { colors, spacing, typography } from '../theme';
 
-const STATUS_COLORS = {
-  abierta: colors.statusAbierta,
-  programada: colors.statusProgramada,
-  cerrada: colors.statusCerrada,
+const CAT_CONFIG = {
+  comun:    { bg: '#6D797B', text: '#fff',    label: 'Común' },
+  especial: { bg: '#9083FF', text: '#260094', label: 'Especial' },
+  plata:    { bg: '#94A3B8', text: '#fff',    label: 'Plata' },
+  oro:      { bg: '#F59E0B', text: '#fff',    label: 'Oro' },
+  platino:  { bg: '#5948CE', text: '#fff',    label: 'Platino' },
 };
+
 const STATUS_LABELS = {
-  abierta: 'En vivo',
+  abierta:   'En Vivo',
   programada: 'Próxima',
-  cerrada: 'Finalizada',
+  cerrada:   'Finalizada',
 };
 
-function InfoRow({ label, value }) {
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value ?? '—'}</Text>
-    </View>
-  );
-}
+const MOCK_ITEMS = [
+  { id: 1, nombre: 'Escultura Metálica V1',        precioBase: 1200 },
+  { id: 2, nombre: 'Óleo Abstracto "Horizonte"',   precioBase: 2450 },
+  { id: 3, nombre: 'Boceto de Carboncillo G-3',     precioBase: 850  },
+  { id: 4, nombre: 'Fotografía Urbana Limitada',    precioBase: 1100 },
+  { id: 5, nombre: 'Cerámica Contemporánea',        precioBase: 3200 },
+];
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '—';
+  const months = [
+    'Enero','Febrero','Marzo','Abril','Mayo','Junio',
+    'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre',
+  ];
+  const [, m, d] = dateStr.split('-');
+  return `${parseInt(d)} de ${months[parseInt(m) - 1]}`;
+};
 
 export default function AuctionDetailScreen({ navigation, route }) {
   const { auctionId, auction: preloaded } = route.params;
-  const [auction, setAuction] = useState(preloaded || null);
-  const [loading, setLoading] = useState(!preloaded);
+  const { isAuthenticated } = useAuth();
+
+  const [auction, setAuction]     = useState(preloaded || null);
+  const [items, setItems]         = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [offlineMode, setOfflineMode] = useState(false);
 
   useEffect(() => {
-    if (!preloaded) {
-      getAuction(auctionId)
-        .then(setAuction)
-        .catch(() => {})
-        .finally(() => setLoading(false));
-    }
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        if (!preloaded) {
+          const data = await getAuction(auctionId);
+          if (!cancelled) setAuction(data);
+        }
+      } catch {
+        // keep preloaded if available
+      }
+
+      try {
+        const catalog = await getCatalog(auctionId);
+        if (!cancelled) setItems(catalog.items || []);
+      } catch {
+        if (!cancelled) {
+          setItems(MOCK_ITEMS);
+          setOfflineMode(true);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    load();
+    return () => { cancelled = true; };
   }, [auctionId]);
+
+  const handleRegister = () => {
+    if (!isAuthenticated) {
+      Alert.alert(
+        'Cuenta requerida',
+        'Tu cuenta debe estar aprobada para registrarte en subastas.',
+        [{ text: 'Entendido' }]
+      );
+      return;
+    }
+    Alert.alert('Próximamente', 'El registro en subastas estará disponible en la próxima versión.');
+  };
 
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.primaryContainer} />
       </View>
     );
   }
 
-  if (!auction) {
-    return (
-      <View style={styles.centered}>
-        <Text style={styles.errorText}>No se pudo cargar la subasta</Text>
-        <Button title="Volver" variant="outline" onPress={() => navigation.goBack()} style={{ marginTop: spacing.lg, width: 140 }} />
-      </View>
-    );
-  }
-
-  const statusColor = STATUS_COLORS[auction.estado] || colors.statusCerrada;
-  const statusLabel = STATUS_LABELS[auction.estado] || auction.estado;
-  const isLive = auction.estado === 'abierta';
+  const cat = auction?.categoria ? CAT_CONFIG[auction.categoria] ?? CAT_CONFIG.comun : null;
+  const statusLabel = auction ? STATUS_LABELS[auction.estado] ?? auction.estado : null;
+  const isLive = auction?.estado === 'abierta';
 
   return (
-    <View style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <TouchableOpacity style={styles.topBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
+          <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />
+        </TouchableOpacity>
+        <Text style={styles.topTitle}>Detalles de la Subasta</Text>
+        <TouchableOpacity style={styles.topBtn} activeOpacity={0.7}>
+          <MaterialIcons name="share" size={22} color={colors.primaryContainer} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Hero */}
-        <View style={[styles.hero, { backgroundColor: statusColor + '18' }]}>
-          <View style={[styles.badge, { backgroundColor: statusColor }]}>
-            <Text style={styles.badgeText}>{statusLabel}</Text>
-          </View>
-          <Text style={styles.heroTitle}>Subasta #{auction.id}</Text>
-          <Text style={styles.heroSub}>{auction.ubicacion || 'Ubicación no especificada'}</Text>
-          {isLive && (
-            <View style={styles.liveIndicator}>
-              <View style={styles.liveDot} />
-              <Text style={styles.liveText}>Subasta en curso</Text>
+        <View style={styles.hero}>
+          {/* Categoria badge */}
+          {cat && (
+            <View style={[styles.catBadge, { backgroundColor: cat.bg }]}>
+              <Text style={[styles.catBadgeText, { color: cat.text }]}>
+                {cat.label.toUpperCase()}
+              </Text>
             </View>
           )}
-        </View>
 
-        {/* Detalles principales */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Información general</Text>
-          <InfoRow label="Fecha" value={auction.fecha} />
-          <InfoRow label="Hora de inicio" value={auction.hora?.slice(0, 5)} />
-          <InfoRow label="Categoría" value={auction.categoria?.charAt(0).toUpperCase() + auction.categoria?.slice(1)} />
-          <InfoRow label="Moneda" value={auction.moneda} />
-          <InfoRow label="Capacidad" value={auction.capacidadAsistentes ? `${auction.capacidadAsistentes} personas` : null} />
-          {auction.tieneDeposito !== undefined && (
-            <InfoRow label="Tiene depósito" value={auction.tieneDeposito ? 'Sí' : 'No'} />
-          )}
-          {auction.seguridadPropia !== undefined && (
-            <InfoRow label="Seguridad propia" value={auction.seguridadPropia ? 'Sí' : 'No'} />
-          )}
-        </View>
+          {/* Título */}
+          <Text style={styles.heroTitle}>
+            Subasta #{auction?.id ?? auctionId}
+          </Text>
 
-        {/* Subastador */}
-        {auction.subastador && (
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Subastador</Text>
-            <View style={styles.auctioneerRow}>
-              <View style={styles.auctioneerAvatar}>
-                <Text style={styles.auctioneerInitial}>
-                  {auction.subastador.nombre?.[0] ?? 'S'}
+          {/* Ubicación */}
+          {auction?.ubicacion ? (
+            <Text style={styles.heroSub}>{auction.ubicacion}</Text>
+          ) : null}
+
+          {/* Fecha y hora */}
+          <View style={styles.metaRow}>
+            <View style={styles.metaItem}>
+              <MaterialIcons name="calendar-today" size={16} color={colors.primary} />
+              <Text style={styles.metaText}>{formatDate(auction?.fecha)}</Text>
+            </View>
+            <View style={styles.metaItem}>
+              <MaterialIcons name="schedule" size={16} color={colors.primary} />
+              <Text style={styles.metaText}>{auction?.hora?.slice(0, 5) ?? '—'}</Text>
+            </View>
+            {statusLabel && (
+              <View style={styles.metaItem}>
+                {isLive && <View style={styles.liveDot} />}
+                <Text style={[styles.metaText, isLive && { color: colors.primaryContainer }]}>
+                  {statusLabel}
                 </Text>
               </View>
-              <View>
-                <Text style={styles.auctioneerName}>{auction.subastador.nombre}</Text>
-                {auction.subastador.matricula && (
-                  <Text style={styles.auctioneerMat}>Mat. {auction.subastador.matricula}</Text>
-                )}
-              </View>
-            </View>
+            )}
+          </View>
+        </View>
+
+        {/* Botón registrarse */}
+        <TouchableOpacity
+          onPress={handleRegister}
+          activeOpacity={0.88}
+          style={styles.registerWrapper}
+        >
+          <LinearGradient
+            colors={['#0FA3B1', '#81DC5A']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.registerBtn}
+          >
+            <MaterialIcons name="gavel" size={20} color="#fff" style={{ marginRight: spacing.sm }} />
+            <Text style={styles.registerBtnText}>Registrarse en la Subasta</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+
+        {/* Banner offline */}
+        {offlineMode && (
+          <View style={styles.offlineBanner}>
+            <MaterialIcons name="wifi-off" size={14} color="#92400E" style={{ marginRight: 6 }} />
+            <Text style={styles.offlineText}>Sin conexión — mostrando catálogo de ejemplo</Text>
           </View>
         )}
 
-        {/* Acciones */}
-        <View style={styles.actions}>
-          <Button
-            title="Ver catálogo"
-            onPress={() => navigation.navigate('Catalog', { auctionId: auction.id })}
-            style={styles.actionBtn}
-          />
-          {isLive && (
-            <Button
-              title="Participar en subasta"
-              variant="outline"
-              onPress={() => navigation.navigate('CurrentItem', { auctionId: auction.id })}
-              style={styles.actionBtn}
-            />
+        {/* Catálogo */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Catálogo</Text>
+          {items.length > 0 && (
+            <View style={styles.lotCountBadge}>
+              <Text style={styles.lotCountText}>{items.length} LOTES</Text>
+            </View>
           )}
+        </View>
+
+        {/* Lista de lotes */}
+        <View style={styles.lotList}>
+          {items.map((item, index) => (
+            <TouchableOpacity
+              key={String(item.id ?? index)}
+              style={styles.lotItem}
+              activeOpacity={0.8}
+              onPress={() =>
+                navigation.navigate('AuctionItemDetail', {
+                  auctionId,
+                  itemId: item.id,
+                  item,
+                })
+              }
+            >
+              <View style={styles.lotLeft}>
+                <Text style={styles.lotNumber}>LOTE {String(index + 1).padStart(2, '0')}</Text>
+                <Text style={styles.lotName} numberOfLines={1}>{item.nombre}</Text>
+              </View>
+              <View style={styles.lotRight}>
+                <Text style={styles.lotBaseLabel}>Base</Text>
+                <Text style={styles.lotPrice}>
+                  ${item.precioBase?.toLocaleString('es-AR') ?? '—'}
+                </Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={20} color={colors.textMuted} style={{ marginLeft: spacing.sm }} />
+            </TouchableOpacity>
+          ))}
         </View>
       </ScrollView>
 
-      {/* Botón flotante "Pujar" solo si está en vivo */}
-      {isLive && (
-        <View style={styles.fabWrapper}>
-          <TouchableOpacity
-            style={styles.fab}
-            onPress={() => navigation.navigate('CurrentItem', { auctionId: auction.id })}
-          >
-            <Text style={styles.fabText}>Ir a pujar</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-    </View>
+      {/* Bottom nav */}
+      <BottomNavBar navigation={navigation} />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  container: { paddingBottom: spacing.huge + 60 },
+  root: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-  errorText: { fontSize: typography.fontSizeMD, color: colors.textSecondary },
+  scroll: { paddingBottom: spacing.huge },
 
-  hero: {
-    padding: spacing.xxl,
-    paddingTop: spacing.xxxl,
-    alignItems: 'flex-start',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  badge: {
-    borderRadius: radii.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-    marginBottom: spacing.md,
-  },
-  badgeText: { color: colors.white, fontSize: typography.fontSizeXS, fontWeight: typography.fontWeightBold },
-  heroTitle: { fontSize: typography.fontSize3XL, fontWeight: typography.fontWeightBold, color: colors.textPrimary },
-  heroSub: { fontSize: typography.fontSizeSM, color: colors.textSecondary, marginTop: spacing.sm },
-  liveIndicator: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.statusAbierta, marginRight: spacing.xs },
-  liveText: { fontSize: typography.fontSizeSM, color: colors.statusAbierta, fontWeight: typography.fontWeightSemiBold },
-
-  card: {
-    backgroundColor: colors.white,
-    margin: spacing.lg,
-    marginBottom: 0,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    ...shadows.sm,
-  },
-  sectionTitle: {
-    fontSize: typography.fontSizeMD,
-    fontWeight: typography.fontWeightBold,
-    color: colors.textPrimary,
-    marginBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    paddingBottom: spacing.sm,
-  },
-  infoRow: {
+  // Top bar
+  topBar: {
+    height: 64,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    backgroundColor: 'rgba(248,249,250,0.95)',
     borderBottomWidth: 1,
-    borderBottomColor: colors.border + '60',
+    borderBottomColor: colors.border,
   },
-  infoLabel: { fontSize: typography.fontSizeSM, color: colors.textSecondary },
-  infoValue: { fontSize: typography.fontSizeSM, fontWeight: typography.fontWeightSemiBold, color: colors.textPrimary },
-
-  auctioneerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  auctioneerAvatar: {
-    width: 44, height: 44, borderRadius: 22,
-    backgroundColor: colors.primary + '25',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  auctioneerInitial: { fontSize: typography.fontSizeLG, fontWeight: typography.fontWeightBold, color: colors.primary },
-  auctioneerName: { fontSize: typography.fontSizeMD, fontWeight: typography.fontWeightSemiBold, color: colors.textPrimary },
-  auctioneerMat: { fontSize: typography.fontSizeXS, color: colors.textMuted },
-
-  actions: { padding: spacing.lg, gap: spacing.md },
-  actionBtn: {},
-
-  fabWrapper: {
-    position: 'absolute',
-    bottom: spacing.xxl,
-    left: spacing.xxl,
-    right: spacing.xxl,
-  },
-  fab: {
-    backgroundColor: colors.primary,
-    borderRadius: radii.lg,
-    height: 52,
+  topBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surfaceContainer,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.lg,
   },
-  fabText: {
-    color: colors.white,
+  topTitle: {
     fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightSemiBold,
+    color: colors.textPrimary,
+  },
+
+  // Hero
+  hero: {
+    paddingHorizontal: spacing.xxl,
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.xl,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  catBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    borderRadius: 9999,
+    marginBottom: spacing.lg,
+  },
+  catBadgeText: {
+    fontSize: 10,
+    fontWeight: typography.fontWeightExtraBold,
+    letterSpacing: 1.5,
+  },
+  heroTitle: {
+    fontSize: 30,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+    letterSpacing: -0.5,
+    lineHeight: 36,
+    marginBottom: spacing.sm,
+  },
+  heroSub: {
+    fontSize: typography.fontSizeSM,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeightMedium,
+    marginBottom: spacing.lg,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xl,
+    marginTop: spacing.sm,
+  },
+  metaItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  metaText: {
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightMedium,
+    color: colors.textSecondary,
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.primaryContainer,
+  },
+
+  // Register button
+  registerWrapper: {
+    marginHorizontal: spacing.xxl,
+    marginVertical: spacing.xxl,
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#0FA3B1',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  registerBtn: {
+    height: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+  },
+  registerBtnText: {
+    color: '#fff',
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightExtraBold,
+    letterSpacing: 0.2,
+  },
+
+  // Offline banner
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFBEB',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#FDE68A',
+    paddingHorizontal: spacing.xxl,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  offlineText: { fontSize: typography.fontSizeXS, color: '#92400E' },
+
+  // Catálogo
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xxl,
+    marginBottom: spacing.lg,
+  },
+  sectionTitle: {
+    fontSize: typography.fontSizeXL,
     fontWeight: typography.fontWeightBold,
+    color: colors.textPrimary,
+  },
+  lotCountBadge: {
+    backgroundColor: 'rgba(15,163,177,0.1)',
+    borderRadius: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+  },
+  lotCountText: {
+    fontSize: 10,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.primaryContainer,
+    letterSpacing: 1,
+  },
+
+  // Lista lotes
+  lotList: {
+    paddingHorizontal: spacing.xxl,
+    gap: 4,
+  },
+  lotItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.inputBg,
+    borderRadius: 14,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+  },
+  lotLeft: { flex: 1 },
+  lotNumber: {
+    fontSize: 10,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textMuted,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+  },
+  lotName: {
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightSemiBold,
+    color: colors.textPrimary,
+  },
+  lotRight: { alignItems: 'flex-end' },
+  lotBaseLabel: {
+    fontSize: 10,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textSecondary,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  lotPrice: {
+    fontSize: typography.fontSizeLG,
+    fontWeight: typography.fontWeightExtraBold,
+    color: '#246D00',
   },
 });

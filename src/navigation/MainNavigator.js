@@ -4,7 +4,9 @@ import AuctionDetailScreen from '../screens/AuctionDetailScreen';
 import AuctionItemDetailScreen from '../screens/AuctionItemDetailScreen';
 import CurrentItemScreen from '../screens/CurrentItemScreen';
 import HomeScreen from '../screens/HomeScreen';
-import AddPaymentMethodScreen from '../screens/AddPaymentMethodScreen';
+import AddBankAccountScreen from '../screens/AddBankAccountScreen';
+import AddCertifiedCheckScreen from '../screens/AddCertifiedCheckScreen';
+import AddCreditCardScreen from '../screens/AddCreditCardScreen';
 import PaymentMethodsScreen from '../screens/PaymentMethodsScreen';
 import PenaltiesScreen from '../screens/PenaltiesScreen';
 import PenaltyDetailScreen from '../screens/PenaltyDetailScreen';
@@ -31,7 +33,9 @@ export default function MainNavigator() {
       <Stack.Screen name="Penalties"         component={PenaltiesScreen}        options={{ headerShown: false }} />
       <Stack.Screen name="PenaltyDetail"     component={PenaltyDetailScreen}    options={{ headerShown: false }} />
       <Stack.Screen name="PaymentMethods"      component={PaymentMethodsScreen}      options={{ headerShown: false }} />
-      <Stack.Screen name="AddPaymentMethod"   component={AddPaymentMethodScreen}    options={{ headerShown: false }} />
+      <Stack.Screen name="AddCreditCard"      component={AddCreditCardScreen}       options={{ headerShown: false }} />
+      <Stack.Screen name="AddBankAccount"     component={AddBankAccountScreen}      options={{ headerShown: false }} />
+      <Stack.Screen name="AddCertifiedCheck"  component={AddCertifiedCheckScreen}   options={{ headerShown: false }} />
     </Stack.Navigator>
   );
 }

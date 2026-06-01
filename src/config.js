@@ -6,6 +6,6 @@
 //
 // Para saber tu IP local en Mac: ipconfig getifaddr en0
 //
-// IP actual detectada: 172.20.10.2
+// IP actual detectada: 192.168.1.48
 
-export const API_BASE_URL = 'http://172.20.10.2:8080';
+export const API_BASE_URL = 'http://192.168.1.48:8080';

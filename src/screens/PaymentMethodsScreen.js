@@ -73,7 +73,7 @@ export default function PaymentMethodsScreen({ navigation }) {
   };
 
   const handleAdd = () => {
-    navigation.navigate('AddPaymentMethod');
+    navigation.navigate('AddCreditCard');
   };
 
   return (

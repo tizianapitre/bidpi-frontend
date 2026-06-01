@@ -126,7 +126,7 @@ export default function ProfileScreen({ navigation }) {
         <View style={styles.actions}>
           <TouchableOpacity
             style={styles.actionWrapper}
-            onPress={() => handleComingSoon('Mis Métodos de Pago')}
+            onPress={() => navigation.navigate('PaymentMethods')}
             activeOpacity={0.88}
           >
             <LinearGradient

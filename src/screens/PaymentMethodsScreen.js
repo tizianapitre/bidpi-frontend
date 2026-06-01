@@ -82,7 +82,7 @@ export default function PaymentMethodsScreen({ navigation }) {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => navigation.goBack()}
+          onPress={() => navigation.navigate('Profile')}
           activeOpacity={0.7}
         >
           <MaterialIcons name="arrow-back" size={22} color={colors.textMuted} />

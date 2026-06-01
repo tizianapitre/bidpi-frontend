@@ -29,8 +29,8 @@ export default function AddBankAccountScreen({ navigation }) {
 
   const handleTabPress = (idx) => {
     if (idx === ACTIVE_TAB) return;
-    if (idx === 0) navigation.replace('AddCreditCard');
-    else navigation.replace('AddCertifiedCheck');
+    if (idx === 0) navigation.navigate('AddCreditCard');
+    else navigation.navigate('AddCertifiedCheck');
   };
 
   const handleSubmit = async () => {
@@ -63,7 +63,7 @@ export default function AddBankAccountScreen({ navigation }) {
         banco: banco.trim(),
       });
       Alert.alert('Cuenta vinculada', 'Tu cuenta bancaria fue guardada correctamente.', [
-        { text: 'OK', onPress: () => navigation.goBack() },
+        { text: 'OK', onPress: () => navigation.navigate('PaymentMethods') },
       ]);
     } catch (err) {
       const status = err?.status;
@@ -92,7 +92,7 @@ export default function AddBankAccountScreen({ navigation }) {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => navigation.goBack()}
+          onPress={() => navigation.navigate('PaymentMethods')}
           activeOpacity={0.7}
         >
           <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />

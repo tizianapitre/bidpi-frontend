@@ -61,8 +61,8 @@ export default function AddCreditCardScreen({ navigation }) {
 
   const handleTabPress = (idx) => {
     if (idx === ACTIVE_TAB) return;
-    if (idx === 1) navigation.replace('AddBankAccount');
-    else navigation.replace('AddCertifiedCheck');
+    if (idx === 1) navigation.navigate('AddBankAccount');
+    else navigation.navigate('AddCertifiedCheck');
   };
 
   const handleSubmit = async () => {
@@ -96,7 +96,7 @@ export default function AddCreditCardScreen({ navigation }) {
         codigoSeguridad: cvv,
       });
       Alert.alert('Tarjeta agregada', 'Tu tarjeta fue guardada correctamente.', [
-        { text: 'OK', onPress: () => navigation.goBack() },
+        { text: 'OK', onPress: () => navigation.navigate('PaymentMethods') },
       ]);
     } catch (err) {
       const status = err?.status;
@@ -125,7 +125,7 @@ export default function AddCreditCardScreen({ navigation }) {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => navigation.goBack()}
+          onPress={() => navigation.navigate('PaymentMethods')}
           activeOpacity={0.7}
         >
           <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />

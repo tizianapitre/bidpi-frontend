@@ -26,8 +26,8 @@ export default function AddCertifiedCheckScreen({ navigation }) {
 
   const handleTabPress = (idx) => {
     if (idx === ACTIVE_TAB) return;
-    if (idx === 0) navigation.replace('AddCreditCard');
-    else navigation.replace('AddBankAccount');
+    if (idx === 0) navigation.navigate('AddCreditCard');
+    else navigation.navigate('AddBankAccount');
   };
 
   const pickImage = async () => {
@@ -58,7 +58,7 @@ export default function AddCertifiedCheckScreen({ navigation }) {
     try {
       await createCertifiedCheck({ chequeImagen: image });
       Alert.alert('Cheque enviado', 'Tu cheque fue enviado para verificación.', [
-        { text: 'OK', onPress: () => navigation.goBack() },
+        { text: 'OK', onPress: () => navigation.navigate('PaymentMethods') },
       ]);
     } catch (err) {
       const status = err?.status;
@@ -84,7 +84,7 @@ export default function AddCertifiedCheckScreen({ navigation }) {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => navigation.goBack()}
+          onPress={() => navigation.navigate('PaymentMethods')}
           activeOpacity={0.7}
         >
           <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />

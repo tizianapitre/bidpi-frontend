@@ -7,7 +7,7 @@ import { colors, spacing, typography } from '../theme';
 
 export default function RegisterStep1SuccessScreen({ navigation }) {
   const handleGoHome = () => {
-    navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+    navigation.getParent()?.navigate('Main');
   };
 
   return (

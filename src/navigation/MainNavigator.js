@@ -4,8 +4,9 @@ import AuctionDetailScreen from '../screens/AuctionDetailScreen';
 import AuctionItemDetailScreen from '../screens/AuctionItemDetailScreen';
 import CurrentItemScreen from '../screens/CurrentItemScreen';
 import HomeScreen from '../screens/HomeScreen';
-import PenaltiesScreen from '../screens/PenaltiesScreen';
+import AddPaymentMethodScreen from '../screens/AddPaymentMethodScreen';
 import PaymentMethodsScreen from '../screens/PaymentMethodsScreen';
+import PenaltiesScreen from '../screens/PenaltiesScreen';
 import PenaltyDetailScreen from '../screens/PenaltyDetailScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import { colors } from '../theme';
@@ -29,7 +30,8 @@ export default function MainNavigator() {
       <Stack.Screen name="Profile"           component={ProfileScreen}          options={{ headerShown: false }} />
       <Stack.Screen name="Penalties"         component={PenaltiesScreen}        options={{ headerShown: false }} />
       <Stack.Screen name="PenaltyDetail"     component={PenaltyDetailScreen}    options={{ headerShown: false }} />
-      <Stack.Screen name="PaymentMethods"   component={PaymentMethodsScreen}   options={{ headerShown: false }} />
+      <Stack.Screen name="PaymentMethods"      component={PaymentMethodsScreen}      options={{ headerShown: false }} />
+      <Stack.Screen name="AddPaymentMethod"   component={AddPaymentMethodScreen}    options={{ headerShown: false }} />
     </Stack.Navigator>
   );
 }

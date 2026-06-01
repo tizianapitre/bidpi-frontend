@@ -1,6 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -44,7 +45,7 @@ export default function PaymentMethodsScreen({ navigation }) {
     }
   }, []);
 
-  useEffect(() => { fetchMethods(); }, [fetchMethods]);
+  useFocusEffect(useCallback(() => { fetchMethods(); }, [fetchMethods]));
 
   const handleDelete = (method) => {
     Alert.alert(
@@ -72,10 +73,7 @@ export default function PaymentMethodsScreen({ navigation }) {
   };
 
   const handleAdd = () => {
-    Alert.alert(
-      'Próximamente',
-      'La carga de nuevos métodos de pago se implementará en la próxima etapa.'
-    );
+    navigation.navigate('AddPaymentMethod');
   };
 
   return (

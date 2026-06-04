@@ -25,11 +25,23 @@ export const registerStep1 = async ({ documento, nombre, direccion, numeroPais, 
   const response = await api.post('/api/auth/register-step1', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
-  return response.data; // { message, clienteId, estado }
+  return response.data; // { message, solicitudId, clienteId (null en step1), estado }
 };
 
-export const registerStep2 = async (clienteId, password) => {
-  const response = await api.post('/api/auth/register-step2', { clienteId, password });
+// POST /api/auth/registration-status
+// Body: { email }
+// Response: { status, clienteId, email, motivoRechazo }
+// status: 'PENDING_APPROVAL' | 'PENDING_PASSWORD_SETUP' | 'ACTIVE' | 'REJECTED' | 'NOT_FOUND'
+export const checkRegistrationStatus = async (email) => {
+  const response = await api.post('/api/auth/registration-status', { email });
+  return response.data;
+};
+
+// POST /api/auth/register-step2
+// Body: { email, codigo, password }
+// El 'codigo' es el código de 6 dígitos enviado por email al usuario cuando admin aprueba.
+export const registerStep2 = async (email, codigo, password) => {
+  const response = await api.post('/api/auth/register-step2', { email, codigo, password });
   return response.data; // { message }
 };
 

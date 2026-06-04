@@ -17,20 +17,28 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import BottomNavBar from '../components/BottomNavBar';
 import { createBankAccount } from '../services/paymentMethodService';
 import { colors, spacing, typography } from '../theme';
+import { clearRegistrationState } from '../utils/storage';
 
 const TABS = ['Tarjeta', 'Banco', 'Cheque'];
 const ACTIVE_TAB = 1;
 
-export default function AddBankAccountScreen({ navigation }) {
+export default function AddBankAccountScreen({ navigation, route }) {
+  const fromRegistration = route.params?.fromRegistration ?? false;
+
   const [titular, setTitular] = useState('');
   const [banco, setBanco]     = useState('');
   const [cbu, setCbu]         = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const handleBack = () => {
+    if (fromRegistration) navigation.navigate('RegistrationPayment');
+    else navigation.navigate('PaymentMethods');
+  };
+
   const handleTabPress = (idx) => {
     if (idx === ACTIVE_TAB) return;
-    if (idx === 0) navigation.navigate('AddCreditCard');
-    else navigation.navigate('AddCertifiedCheck');
+    if (idx === 0) navigation.navigate('AddCreditCard', { fromRegistration });
+    else navigation.navigate('AddCertifiedCheck', { fromRegistration });
   };
 
   const handleSubmit = async () => {
@@ -63,7 +71,17 @@ export default function AddBankAccountScreen({ navigation }) {
         banco: banco.trim(),
       });
       Alert.alert('Cuenta vinculada', 'Tu cuenta bancaria fue guardada correctamente.', [
-        { text: 'OK', onPress: () => navigation.navigate('PaymentMethods') },
+        {
+          text: 'OK',
+          onPress: async () => {
+            if (fromRegistration) {
+              await clearRegistrationState();
+              navigation.getParent()?.navigate('Main');
+            } else {
+              navigation.navigate('PaymentMethods');
+            }
+          },
+        },
       ]);
     } catch (err) {
       const status = err?.status;
@@ -92,7 +110,7 @@ export default function AddBankAccountScreen({ navigation }) {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => navigation.navigate('PaymentMethods')}
+          onPress={handleBack}
           activeOpacity={0.7}
         >
           <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />
@@ -213,7 +231,7 @@ export default function AddBankAccountScreen({ navigation }) {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <BottomNavBar navigation={navigation} activeTab="perfil" />
+      {!fromRegistration && <BottomNavBar navigation={navigation} activeTab="perfil" />}
     </SafeAreaView>
   );
 }

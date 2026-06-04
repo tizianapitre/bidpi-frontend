@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import BottomNavBar from '../components/BottomNavBar';
 import { createCreditCard } from '../services/paymentMethodService';
 import { colors, spacing, typography } from '../theme';
+import { clearRegistrationState } from '../utils/storage';
 
 const TABS = ['Tarjeta', 'Banco', 'Cheque'];
 const ACTIVE_TAB = 0;
@@ -50,7 +51,9 @@ const parseExpiry = (v) => {
 };
 
 // ─── Componente ───────────────────────────────────────────────────────────────
-export default function AddCreditCardScreen({ navigation }) {
+export default function AddCreditCardScreen({ navigation, route }) {
+  const fromRegistration = route.params?.fromRegistration ?? false;
+
   const [titular, setTitular] = useState('');
   const [numero, setNumero]   = useState('');
   const [venc, setVenc]       = useState('');
@@ -59,10 +62,15 @@ export default function AddCreditCardScreen({ navigation }) {
 
   const marca = detectMarca(numero);
 
+  const handleBack = () => {
+    if (fromRegistration) navigation.navigate('RegistrationPayment');
+    else navigation.navigate('PaymentMethods');
+  };
+
   const handleTabPress = (idx) => {
     if (idx === ACTIVE_TAB) return;
-    if (idx === 1) navigation.navigate('AddBankAccount');
-    else navigation.navigate('AddCertifiedCheck');
+    if (idx === 1) navigation.navigate('AddBankAccount', { fromRegistration });
+    else navigation.navigate('AddCertifiedCheck', { fromRegistration });
   };
 
   const handleSubmit = async () => {
@@ -96,7 +104,17 @@ export default function AddCreditCardScreen({ navigation }) {
         codigoSeguridad: cvv,
       });
       Alert.alert('Tarjeta agregada', 'Tu tarjeta fue guardada correctamente.', [
-        { text: 'OK', onPress: () => navigation.navigate('PaymentMethods') },
+        {
+          text: 'OK',
+          onPress: async () => {
+            if (fromRegistration) {
+              await clearRegistrationState();
+              navigation.getParent()?.navigate('Main');
+            } else {
+              navigation.navigate('PaymentMethods');
+            }
+          },
+        },
       ]);
     } catch (err) {
       const status = err?.status;
@@ -125,7 +143,7 @@ export default function AddCreditCardScreen({ navigation }) {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => navigation.navigate('PaymentMethods')}
+          onPress={handleBack}
           activeOpacity={0.7}
         >
           <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />
@@ -275,7 +293,7 @@ export default function AddCreditCardScreen({ navigation }) {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <BottomNavBar navigation={navigation} activeTab="perfil" />
+      {!fromRegistration && <BottomNavBar navigation={navigation} activeTab="perfil" />}
     </SafeAreaView>
   );
 }

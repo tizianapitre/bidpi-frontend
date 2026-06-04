@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { registerStep1 } from '../services/authService';
 import { colors, spacing, typography } from '../theme';
+import { savePendingEmail, saveRegistrationStep } from '../utils/storage';
 
 export default function RegisterStep1Screen({ navigation }) {
   useLayoutEffect(() => {
@@ -80,7 +81,13 @@ export default function RegisterStep1Screen({ navigation }) {
         fotoFrente,
         fotoDorso,
       });
-      navigation.navigate('RegisterStep1Success', { clienteId: result.clienteId });
+      // El clienteId del backend es null en step1; se asigna cuando admin aprueba.
+      // Lo guardamos desde RegisterStep1SuccessScreen cuando el status cambia a PENDING_PASSWORD_SETUP.
+      await Promise.all([
+        savePendingEmail(email),
+        saveRegistrationStep('pending_validation'),
+      ]);
+      navigation.navigate('RegisterStep1Success', { email });
     } catch (err) {
       const msg =
         err.status === 409

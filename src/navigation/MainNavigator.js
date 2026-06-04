@@ -33,7 +33,7 @@ export default function MainNavigator() {
       <Stack.Screen name="Penalties"         component={PenaltiesScreen}        options={{ headerShown: false }} />
       <Stack.Screen name="PenaltyDetail"     component={PenaltyDetailScreen}    options={{ headerShown: false }} />
       <Stack.Screen name="PaymentMethods"      component={PaymentMethodsScreen}      options={{ headerShown: false }} />
-      <Stack.Screen name="AddCreditCard"      component={AddCreditCardScreen}       options={{ headerShown: false }} />
+      <Stack.Screen name="AddCreditCard"      component={AddCreditCardScreen}       options={{ headerShown: false, animation: 'fade' }} />
       <Stack.Screen name="AddBankAccount"     component={AddBankAccountScreen}      options={{ headerShown: false, animation: 'fade' }} />
       <Stack.Screen name="AddCertifiedCheck"  component={AddCertifiedCheckScreen}   options={{ headerShown: false, animation: 'fade' }} />
     </Stack.Navigator>

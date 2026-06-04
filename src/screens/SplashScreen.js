@@ -2,6 +2,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import {
+  getPendingClienteId,
+  getPendingEmail,
+  getRegistrationStep,
+} from '../utils/storage';
 
 export default function SplashScreen({ navigation }) {
   const { loading, isAuthenticated } = useAuth();
@@ -19,12 +24,44 @@ export default function SplashScreen({ navigation }) {
   }, []);
 
   useEffect(() => {
-    if (!loading) {
-      const timer = setTimeout(() => {
+    if (loading) return;
+
+    let cancelled = false;
+
+    const handleNav = async () => {
+      await new Promise((r) => setTimeout(r, 1800));
+      if (cancelled) return;
+
+      const step = await getRegistrationStep();
+      if (cancelled) return;
+
+      // Flujo de registro en curso — redirigir a la pantalla correspondiente
+      if (step === 'pending_validation') {
+        const email = await getPendingEmail();
+        navigation.replace('Login', {
+          screen: 'RegisterStep1Success',
+          params: { email },
+        });
+      } else if (step === 'account_validated') {
+        navigation.replace('Login', { screen: 'AccountValidated' });
+      } else if (step === 'verification_code') {
+        navigation.replace('Login', { screen: 'VerificationCode' });
+      } else if (step === 'create_password') {
+        const clienteId = await getPendingClienteId();
+        navigation.replace('Login', {
+          screen: 'PasswordCreation',
+          params: { clienteId },
+        });
+      } else if (step === 'payment_methods') {
+        navigation.replace('Login', { screen: 'RegistrationPayment' });
+      } else {
+        // Sin registro en curso — flujo normal
         navigation.replace(isAuthenticated ? 'Main' : 'Login');
-      }, 1800);
-      return () => clearTimeout(timer);
-    }
+      }
+    };
+
+    handleNav();
+    return () => { cancelled = true; };
   }, [loading, isAuthenticated]);
 
   const spin = spinValue.interpolate({
@@ -39,11 +76,9 @@ export default function SplashScreen({ navigation }) {
       end={{ x: 1, y: 1 }}
       style={styles.container}
     >
-      {/* Círculos decorativos */}
       <View style={styles.decorLeft} />
       <View style={styles.decorRight} />
 
-      {/* Contenido central */}
       <View style={styles.content}>
         <Text style={styles.logo}>bidpi</Text>
 
@@ -68,7 +103,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   decorLeft: {
     position: 'absolute',
     bottom: -96,
@@ -87,24 +121,20 @@ const styles = StyleSheet.create({
     borderRadius: 128,
     backgroundColor: 'rgba(129,220,90,0.20)',
   },
-
   content: {
     alignItems: 'center',
     gap: 48,
   },
-
   logo: {
     fontSize: 96,
     fontWeight: '800',
     color: '#ffffff',
     letterSpacing: -2,
   },
-
   loadingArea: {
     alignItems: 'center',
     gap: 24,
   },
-
   ring: {
     width: 48,
     height: 48,
@@ -113,13 +143,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.20)',
     borderTopColor: '#ffffff',
   },
-
   metadata: {
     alignItems: 'center',
     gap: 4,
     opacity: 0.6,
   },
-
   syncText: {
     fontSize: 10,
     fontWeight: '600',
@@ -127,7 +155,6 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     textTransform: 'uppercase',
   },
-
   bar: {
     width: 32,
     height: 2,

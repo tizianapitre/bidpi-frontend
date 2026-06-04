@@ -1,70 +1,187 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { checkRegistrationStatus } from '../services/authService';
 import { colors, spacing, typography } from '../theme';
+import { clearRegistrationState, getPendingEmail, savePendingClienteId, saveRegistrationStep } from '../utils/storage';
 
-export default function RegisterStep1SuccessScreen({ navigation }) {
-  const handleGoHome = () => {
-    navigation.getParent()?.navigate('Main');
+const POLL_INTERVAL_MS = 10_000;
+
+export default function RegisterStep1SuccessScreen({ navigation, route }) {
+  const emailFromParams = route.params?.email ?? null;
+  const [statusInfo, setStatusInfo] = useState({ type: 'polling', text: 'Verificando estado…' });
+  const intervalRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const init = async () => {
+      let email = emailFromParams;
+      if (!email) email = await getPendingEmail();
+      if (cancelled || !email) {
+        setStatusInfo({ type: 'error', text: 'No se encontró el email de registro. Volvé al inicio.' });
+        return;
+      }
+      startPolling(email, () => cancelled);
+    };
+
+    init();
+    return () => {
+      cancelled = true;
+      clearInterval(intervalRef.current);
+    };
+  }, []);
+
+  const startPolling = (email, isCancelled) => {
+    const tick = async () => {
+      if (isCancelled()) return;
+      try {
+        const data = await checkRegistrationStatus(email);
+        if (isCancelled()) return;
+        await handleStatus(data);
+      } catch {
+        if (!isCancelled()) {
+          setStatusInfo({ type: 'polling', text: 'Sin conexión. Reintentando…' });
+        }
+      }
+    };
+
+    tick();
+    intervalRef.current = setInterval(tick, POLL_INTERVAL_MS);
   };
+
+  const handleStatus = async (data) => {
+    switch (data.status) {
+      case 'PENDING_APPROVAL':
+        setStatusInfo({ type: 'polling', text: 'Verificando estado…' });
+        break;
+
+      case 'PENDING_PASSWORD_SETUP':
+        clearInterval(intervalRef.current);
+        if (data.clienteId) await savePendingClienteId(data.clienteId);
+        await saveRegistrationStep('account_validated');
+        navigation.navigate('AccountValidated');
+        break;
+
+      case 'ACTIVE':
+        clearInterval(intervalRef.current);
+        setStatusInfo({
+          type: 'done',
+          text: 'Tu cuenta ya está activa. Podés iniciar sesión.',
+          action: () => navigation.navigate('Login'),
+          actionLabel: 'Ir al login',
+        });
+        break;
+
+      case 'REJECTED':
+        clearInterval(intervalRef.current);
+        await clearRegistrationState();
+        setStatusInfo({
+          type: 'rejected',
+          text: data.motivoRechazo
+            ? `Tu solicitud fue rechazada: ${data.motivoRechazo}`
+            : 'Tu solicitud fue rechazada.',
+          action: () => navigation.navigate('Login'),
+          actionLabel: 'Volver al inicio',
+        });
+        break;
+
+      case 'NOT_FOUND':
+      default:
+        clearInterval(intervalRef.current);
+        setStatusInfo({
+          type: 'error',
+          text: 'No se encontró la solicitud. Intentá registrarte de nuevo.',
+          action: () => navigation.navigate('Login'),
+          actionLabel: 'Volver al inicio',
+        });
+    }
+  };
+
+  const isPolling = statusInfo.type === 'polling';
+  const isRejected = statusInfo.type === 'rejected';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      {/* Círculos decorativos */}
       <View style={styles.decorRight} pointerEvents="none" />
       <View style={styles.decorLeft} pointerEvents="none" />
 
-      {/* Contenido central */}
       <View style={styles.content}>
-        {/* Icono de éxito con gradiente */}
         <View style={styles.iconWrapper}>
           <LinearGradient
-            colors={['#0FA3B1', '#81DC5A']}
+            colors={isRejected ? ['#BA1A1A', '#E85959'] : ['#0FA3B1', '#81DC5A']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.iconCircle}
           >
-            <MaterialIcons name="check" size={48} color="#fff" />
-          </LinearGradient>
-        </View>
-
-        {/* Texto */}
-        <Text style={styles.title}>¡Todo Listo!</Text>
-        <Text style={styles.subtitle}>
-          Su cuenta será inspeccionada. Hasta su aprobación, no podrá participar en subastas.
-        </Text>
-
-        {/* Tarjeta informativa */}
-        <View style={styles.infoCard}>
-          <MaterialIcons name="mail-outline" size={20} color={colors.primaryContainer} style={styles.infoIcon} />
-          <Text style={styles.infoText}>
-            Te notificaremos por email cuando tu cuenta sea aprobada.
-          </Text>
-        </View>
-
-        {/* Botón Ir a Home */}
-        <TouchableOpacity
-          onPress={handleGoHome}
-          activeOpacity={0.88}
-          style={styles.ctaWrapper}
-        >
-          <LinearGradient
-            colors={['#0FA3B1', '#81DC5A']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.ctaBtn}
-          >
-            <Text style={styles.ctaBtnText}>Ir a Home</Text>
             <MaterialIcons
-              name="arrow-forward"
-              size={20}
+              name={isRejected ? 'close' : 'schedule'}
+              size={48}
               color="#fff"
-              style={{ marginLeft: spacing.sm }}
             />
           </LinearGradient>
-        </TouchableOpacity>
+        </View>
+
+        <Text style={styles.title}>
+          {isRejected ? 'Solicitud rechazada' : '¡Todo Listo!'}
+        </Text>
+        <Text style={styles.subtitle}>
+          {isRejected
+            ? 'Tu solicitud de registro no fue aprobada.'
+            : 'Tu solicitud fue enviada correctamente. Estamos revisando tu información para aprobar tu cuenta.'}
+        </Text>
+
+        {!isRejected && (
+          <View style={styles.infoCard}>
+            <MaterialIcons name="mail-outline" size={20} color={colors.primaryContainer} style={styles.infoIcon} />
+            <Text style={styles.infoText}>
+              Esta pantalla se actualizará automáticamente cuando tu cuenta sea aprobada. Recibirás un código por email.
+            </Text>
+          </View>
+        )}
+
+        {isRejected && statusInfo.text ? (
+          <View style={styles.rejectedCard}>
+            <MaterialIcons name="info-outline" size={20} color={colors.error} style={styles.infoIcon} />
+            <Text style={styles.rejectedText}>{statusInfo.text}</Text>
+          </View>
+        ) : null}
+
+        {isPolling ? (
+          <>
+            <View style={styles.pollingRow}>
+              <ActivityIndicator size="small" color={colors.primaryContainer} />
+              <Text style={styles.pollingText}>{statusInfo.text}</Text>
+            </View>
+            {/* Navega al Home sin borrar el estado pendiente.
+                Al volver a abrir la app, SplashScreen retoma el flujo desde acá. */}
+            <TouchableOpacity
+              style={styles.backHomeBtn}
+              onPress={() => navigation.getParent()?.navigate('Main')}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.backHomeBtnText}>Volver al inicio</Text>
+            </TouchableOpacity>
+          </>
+        ) : statusInfo.action ? (
+          <TouchableOpacity
+            onPress={statusInfo.action}
+            activeOpacity={0.88}
+            style={styles.ctaWrapper}
+          >
+            <LinearGradient
+              colors={['#0FA3B1', '#81DC5A']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.ctaBtn}
+            >
+              <Text style={styles.ctaBtnText}>{statusInfo.actionLabel}</Text>
+              <MaterialIcons name="arrow-forward" size={20} color="#fff" style={{ marginLeft: spacing.sm }} />
+            </LinearGradient>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -75,8 +192,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-
-  // Decorativos
   decorRight: {
     position: 'absolute',
     top: 80,
@@ -97,16 +212,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(153,246,112,0.10)',
     zIndex: 0,
   },
-
-  // Layout
   content: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xxl,
   },
-
-  // Icono
   iconWrapper: {
     marginBottom: spacing.xxxl,
     shadowColor: '#0FA3B1',
@@ -122,8 +233,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  // Textos
   title: {
     fontSize: 40,
     fontWeight: typography.fontWeightExtraBold,
@@ -141,12 +250,19 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xxxl,
     paddingHorizontal: spacing.md,
   },
-
-  // Tarjeta info
   infoCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(15,163,177,0.08)',
+    borderRadius: 16,
+    padding: spacing.lg,
+    marginBottom: spacing.xxxl,
+    width: '100%',
+  },
+  rejectedCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.errorLight,
     borderRadius: 16,
     padding: spacing.lg,
     marginBottom: spacing.xxxl,
@@ -162,8 +278,35 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeightMedium,
     lineHeight: 20,
   },
-
-  // CTA
+  rejectedText: {
+    flex: 1,
+    fontSize: typography.fontSizeSM,
+    color: colors.error,
+    fontWeight: typography.fontWeightMedium,
+    lineHeight: 20,
+  },
+  pollingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    opacity: 0.7,
+  },
+  pollingText: {
+    fontSize: typography.fontSizeSM,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeightMedium,
+  },
+  backHomeBtn: {
+    marginTop: spacing.xxl,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xl,
+  },
+  backHomeBtnText: {
+    fontSize: typography.fontSizeSM,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeightMedium,
+    textDecorationLine: 'underline',
+  },
   ctaWrapper: {
     width: '100%',
     borderRadius: 12,

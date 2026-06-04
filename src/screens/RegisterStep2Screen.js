@@ -1,3 +1,6 @@
+// DEPRECATED — Reemplazado por PasswordCreationScreen + VerificationCodeScreen.
+// Este archivo ya no está registrado en ningún navigator. No borrar hasta confirmar
+// que el flujo nuevo funciona end-to-end en producción.
 import React, { useState } from 'react';
 import {
   Alert,

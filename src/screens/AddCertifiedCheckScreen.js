@@ -16,18 +16,26 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import BottomNavBar from '../components/BottomNavBar';
 import { createCertifiedCheck } from '../services/paymentMethodService';
 import { colors, spacing, typography } from '../theme';
+import { clearRegistrationState } from '../utils/storage';
 
 const TABS = ['Tarjeta', 'Banco', 'Cheque'];
 const ACTIVE_TAB = 2;
 
-export default function AddCertifiedCheckScreen({ navigation }) {
+export default function AddCertifiedCheckScreen({ navigation, route }) {
+  const fromRegistration = route.params?.fromRegistration ?? false;
+
   const [image, setImage]         = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const handleBack = () => {
+    if (fromRegistration) navigation.navigate('RegistrationPayment');
+    else navigation.navigate('PaymentMethods');
+  };
+
   const handleTabPress = (idx) => {
     if (idx === ACTIVE_TAB) return;
-    if (idx === 0) navigation.navigate('AddCreditCard');
-    else navigation.navigate('AddBankAccount');
+    if (idx === 0) navigation.navigate('AddCreditCard', { fromRegistration });
+    else navigation.navigate('AddBankAccount', { fromRegistration });
   };
 
   const pickImage = async () => {
@@ -58,7 +66,17 @@ export default function AddCertifiedCheckScreen({ navigation }) {
     try {
       await createCertifiedCheck({ chequeImagen: image });
       Alert.alert('Cheque enviado', 'Tu cheque fue enviado para verificación.', [
-        { text: 'OK', onPress: () => navigation.navigate('PaymentMethods') },
+        {
+          text: 'OK',
+          onPress: async () => {
+            if (fromRegistration) {
+              await clearRegistrationState();
+              navigation.getParent()?.navigate('Main');
+            } else {
+              navigation.navigate('PaymentMethods');
+            }
+          },
+        },
       ]);
     } catch (err) {
       const status = err?.status;
@@ -84,7 +102,7 @@ export default function AddCertifiedCheckScreen({ navigation }) {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => navigation.navigate('PaymentMethods')}
+          onPress={handleBack}
           activeOpacity={0.7}
         >
           <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />
@@ -181,7 +199,7 @@ export default function AddCertifiedCheckScreen({ navigation }) {
         </TouchableOpacity>
       </ScrollView>
 
-      <BottomNavBar navigation={navigation} activeTab="perfil" />
+      {!fromRegistration && <BottomNavBar navigation={navigation} activeTab="perfil" />}
     </SafeAreaView>
   );
 }

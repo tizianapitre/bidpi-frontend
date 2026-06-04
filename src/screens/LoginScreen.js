@@ -71,9 +71,13 @@ export default function LoginScreen({ navigation }) {
       {/* Top nav fijo */}
       <View style={styles.topNav}>
         <Text style={styles.navLogo}>bidpi</Text>
-        <View style={styles.helpBtn}>
-          <MaterialIcons name="help-outline" size={22} color={colors.textMuted} />
-        </View>
+        <TouchableOpacity
+          style={styles.skipBtn}
+          onPress={() => navigation.getParent()?.navigate('Main')}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.skipBtnText}>Omitir</Text>
+        </TouchableOpacity>
       </View>
 
       <KeyboardAvoidingView
@@ -97,9 +101,9 @@ export default function LoginScreen({ navigation }) {
 
           {/* Card glassmorphism */}
           <View style={styles.card}>
-            {/* Email / Documento */}
+            {/* Email */}
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email / Documento</Text>
+              <Text style={styles.inputLabel}>Email</Text>
               <View style={[styles.inputRow, errors.email && styles.inputRowError]}>
                 <MaterialIcons
                   name="mail-outline"
@@ -122,12 +126,7 @@ export default function LoginScreen({ navigation }) {
 
             {/* Contraseña */}
             <View style={styles.inputGroup}>
-              <View style={styles.labelRow}>
-                <Text style={[styles.inputLabel, { marginBottom: 0 }]}>Contraseña</Text>
-                <TouchableOpacity>
-                  <Text style={styles.forgotLink}>¿Olvidaste?</Text>
-                </TouchableOpacity>
-              </View>
+              <Text style={styles.inputLabel}>Contraseña</Text>
               <View style={[styles.inputRow, errors.password && styles.inputRowError]}>
                 <MaterialIcons
                   name="lock-outline"
@@ -248,15 +247,16 @@ const styles = StyleSheet.create({
     color: colors.primaryContainer,
     letterSpacing: -0.5,
   },
-  helpBtn: {
+  skipBtn: {
     position: 'absolute',
     right: spacing.xxl,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surfaceContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  skipBtnText: {
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightMedium,
+    color: colors.textMuted,
   },
 
   // Scroll
@@ -309,12 +309,6 @@ const styles = StyleSheet.create({
   inputGroup: {
     marginBottom: spacing.xl,
   },
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
   inputLabel: {
     fontSize: 10,
     fontWeight: typography.fontWeightBold,
@@ -322,14 +316,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     textTransform: 'uppercase',
     marginBottom: spacing.sm,
-  },
-  forgotLink: {
-    fontSize: 10,
-    fontWeight: typography.fontWeightBold,
-    color: colors.primaryContainer,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    marginBottom: 0,
   },
   inputRow: {
     flexDirection: 'row',

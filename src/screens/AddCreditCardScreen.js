@@ -28,7 +28,7 @@ const detectMarca = (numero) => {
   if (n.startsWith('4')) return 'VISA';
   if (/^5[1-5]/.test(n)) return 'MASTERCARD';
   if (/^3[47]/.test(n)) return 'AMEX';
-  if (n.length > 0) return 'OTHER';
+  if (n.length > 0) return 'Tarjeta';
   return null;
 };
 
@@ -58,6 +58,8 @@ export default function AddCreditCardScreen({ navigation, route }) {
   const [numero, setNumero]   = useState('');
   const [venc, setVenc]       = useState('');
   const [cvv, setCvv]         = useState('');
+  const [arsChecked, setArsChecked] = useState(false);
+  const [usdChecked, setUsdChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const marca = detectMarca(numero);
@@ -92,16 +94,24 @@ export default function AddCreditCardScreen({ navigation, route }) {
       Alert.alert('Campo requerido', 'Ingresá el código de seguridad (3 o 4 dígitos).');
       return;
     }
+    if (!arsChecked && !usdChecked) {
+      Alert.alert('Moneda requerida', 'Seleccioná al menos una moneda (ARS o USD).');
+      return;
+    }
+
+    // ARS sola → esInternacional false. USD (sola o junto a ARS) → true.
+    const esInternacional = usdChecked;
 
     setSubmitting(true);
     try {
       await createCreditCard({
         titular: titular.trim(),
         numero: numeroClean,
-        marca: marca ?? 'OTHER',
+        marca: marca ?? 'Tarjeta',
         vencimientoMes: vencParsed.mes,
         vencimientoAnio: vencParsed.anio,
         codigoSeguridad: cvv,
+        esInternacional,
       });
       Alert.alert('Tarjeta agregada', 'Tu tarjeta fue guardada correctamente.', [
         {
@@ -269,6 +279,36 @@ export default function AddCreditCardScreen({ navigation, route }) {
               </View>
             </View>
           </View>
+
+          {/* ── Monedas ─────────────────────────────────────────────── */}
+          <FormField label="Seleccioná las monedas que correspondan">
+            <View style={styles.checkboxGroup}>
+              <TouchableOpacity
+                style={styles.checkboxRow}
+                onPress={() => setArsChecked((v) => !v)}
+                activeOpacity={0.7}
+              >
+                <MaterialIcons
+                  name={arsChecked ? 'check-box' : 'check-box-outline-blank'}
+                  size={24}
+                  color={arsChecked ? colors.primaryContainer : colors.textMuted}
+                />
+                <Text style={styles.checkboxLabel}>ARS</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.checkboxRow}
+                onPress={() => setUsdChecked((v) => !v)}
+                activeOpacity={0.7}
+              >
+                <MaterialIcons
+                  name={usdChecked ? 'check-box' : 'check-box-outline-blank'}
+                  size={24}
+                  color={usdChecked ? colors.primaryContainer : colors.textMuted}
+                />
+                <Text style={styles.checkboxLabel}>USD</Text>
+              </TouchableOpacity>
+            </View>
+          </FormField>
 
           {/* ── CTA ─────────────────────────────────────────────────── */}
           <TouchableOpacity
@@ -444,5 +484,22 @@ const styles = StyleSheet.create({
   ctaBtnText: {
     color: '#fff', fontSize: typography.fontSizeMD,
     fontWeight: typography.fontWeightExtraBold, letterSpacing: 0.5,
+  },
+  checkboxGroup: {
+    gap: spacing.sm,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 10,
+    backgroundColor: colors.inputBg,
+  },
+  checkboxLabel: {
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightMedium,
+    color: colors.textPrimary,
   },
 });

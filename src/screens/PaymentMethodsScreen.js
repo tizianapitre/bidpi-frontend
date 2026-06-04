@@ -185,6 +185,10 @@ export default function PaymentMethodsScreen({ navigation }) {
 function PaymentCard({ method, onDelete, isDeleting }) {
   const config = TYPE_CONFIG[method.type] ?? { icon: 'payment', label: 'Método de Pago' };
   const verified = method.verificado === true;
+  // Reemplaza 'OTHER' (marca por defecto antigua) con 'Tarjeta' en la descripción.
+  const displayDesc = (method.descripcion ?? config.label)
+    .replace(/^OTHER\b/, 'Tarjeta')
+    .replace(/\ben revision\b/gi, 'en revisión');
 
   return (
     <View style={cardStyles.card}>
@@ -194,7 +198,7 @@ function PaymentCard({ method, onDelete, isDeleting }) {
         </View>
         <View style={cardStyles.info}>
           <Text style={cardStyles.description} numberOfLines={2}>
-            {method.descripcion ?? config.label}
+            {displayDesc}
           </Text>
           <View style={[cardStyles.badge, verified ? cardStyles.badgeVerified : cardStyles.badgePending]}>
             <Text style={[cardStyles.badgeText, verified ? cardStyles.badgeTextVerified : cardStyles.badgeTextPending]}>

@@ -28,6 +28,8 @@ export default function AddBankAccountScreen({ navigation, route }) {
   const [titular, setTitular] = useState('');
   const [banco, setBanco]     = useState('');
   const [cbu, setCbu]         = useState('');
+  const [arsChecked, setArsChecked] = useState(false);
+  const [usdChecked, setUsdChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const handleBack = () => {
@@ -63,12 +65,24 @@ export default function AddBankAccountScreen({ navigation, route }) {
       Alert.alert('CBU inválido', 'El CBU debe tener exactamente 22 dígitos.');
       return;
     }
+    if (!arsChecked && !usdChecked) {
+      Alert.alert('Moneda requerida', 'Seleccioná la moneda de la cuenta (ARS o USD).');
+      return;
+    }
+    if (arsChecked && usdChecked) {
+      Alert.alert('Una sola moneda', 'Una cuenta bancaria solo admite una moneda. Seleccioná ARS o USD.');
+      return;
+    }
+
+    const moneda = arsChecked ? 'ARS' : 'USD';
+
     setSubmitting(true);
     try {
       await createBankAccount({
         titular: titular.trim(),
         cbu: cbuClean,
         banco: banco.trim(),
+        moneda,
       });
       Alert.alert('Cuenta vinculada', 'Tu cuenta bancaria fue guardada correctamente.', [
         {
@@ -206,6 +220,37 @@ export default function AddBankAccountScreen({ navigation, route }) {
               </View>
             </FormField>
 
+          </View>
+
+          {/* ── Monedas ──────────────────────────────────────────────────── */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>Seleccioná las monedas que correspondan</Text>
+            <View style={styles.checkboxGroup}>
+              <TouchableOpacity
+                style={styles.checkboxRow}
+                onPress={() => setArsChecked((v) => !v)}
+                activeOpacity={0.7}
+              >
+                <MaterialIcons
+                  name={arsChecked ? 'check-box' : 'check-box-outline-blank'}
+                  size={24}
+                  color={arsChecked ? colors.primaryContainer : colors.textMuted}
+                />
+                <Text style={styles.checkboxLabel}>ARS</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.checkboxRow}
+                onPress={() => setUsdChecked((v) => !v)}
+                activeOpacity={0.7}
+              >
+                <MaterialIcons
+                  name={usdChecked ? 'check-box' : 'check-box-outline-blank'}
+                  size={24}
+                  color={usdChecked ? colors.primaryContainer : colors.textMuted}
+                />
+                <Text style={styles.checkboxLabel}>USD</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* ── CTA ─────────────────────────────────────────────────────── */}
@@ -407,5 +452,35 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSizeMD,
     fontWeight: typography.fontWeightExtraBold,
     letterSpacing: 0.5,
+  },
+  // Monedas
+  fieldGroup: {
+    marginBottom: spacing.xl,
+  },
+  fieldLabel: {
+    fontSize: 10,
+    fontWeight: typography.fontWeightExtraBold,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
+    marginLeft: 4,
+  },
+  checkboxGroup: {
+    gap: spacing.sm,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 10,
+    backgroundColor: colors.inputBg,
+  },
+  checkboxLabel: {
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightMedium,
+    color: colors.textPrimary,
   },
 });

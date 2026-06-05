@@ -23,6 +23,18 @@ import { registerStep1 } from '../services/authService';
 import { colors, spacing, typography } from '../theme';
 import { savePendingEmail, saveRegistrationStep } from '../utils/storage';
 
+const COUNTRY_OPTIONS = [
+  { label: 'Argentina', value: '54' },
+  { label: 'Estados Unidos', value: '1' },
+  { label: 'Chile', value: '56' },
+  { label: 'Uruguay', value: '598' },
+];
+
+const getCountryLabel = (value) => {
+  const country = COUNTRY_OPTIONS.find((option) => option.value === value);
+  return country ? `${country.label} (+${country.value})` : '';
+};
+
 export default function RegisterStep1Screen({ navigation }) {
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: false });
@@ -39,6 +51,7 @@ export default function RegisterStep1Screen({ navigation }) {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [pickerTarget, setPickerTarget] = useState(null);
+  const [countryPickerVisible, setCountryPickerVisible] = useState(false);
 
   const openPickerOptions = (target) => setPickerTarget(target);
   const closePickerOptions = () => setPickerTarget(null);
@@ -119,8 +132,9 @@ export default function RegisterStep1Screen({ navigation }) {
     if (!email.trim()) e.email = 'Ingresá tu email';
     else if (!/\S+@\S+\.\S+/.test(email)) e.email = 'Email inválido';
     if (!documento.trim()) e.documento = 'Ingresá tu documento';
-    if (!numeroPais.trim()) e.numeroPais = 'Ingresá el código de país';
+    if (!numeroPais.trim()) e.numeroPais = 'Seleccioná tu país de residencia';
     else if (isNaN(Number(numeroPais))) e.numeroPais = 'Debe ser un número';
+    if (!direccion.trim()) e.direccion = 'Ingresá tu dirección';
     if (!fotoFrente) e.fotoFrente = 'Adjuntá el frente del DNI';
     if (!fotoDorso) e.fotoDorso = 'Adjuntá el dorso del DNI';
     setErrors(e);
@@ -270,24 +284,23 @@ export default function RegisterStep1Screen({ navigation }) {
           {/* País de residencia */}
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>País de Residencia</Text>
-            <View style={[styles.inputWrapper, errors.numeroPais && styles.inputError]}>
-              <TextInput
-                style={styles.input}
-                value={numeroPais}
-                onChangeText={setNumeroPais}
-                placeholder="Ej. 54 (Argentina)"
-                placeholderTextColor="#BCC9CB"
-                keyboardType="numeric"
-              />
+            <TouchableOpacity
+              style={[styles.inputWrapper, styles.selectWrapper, errors.numeroPais && styles.inputError]}
+              onPress={() => setCountryPickerVisible(true)}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.selectText, !numeroPais && styles.selectPlaceholder]}>
+                {numeroPais ? getCountryLabel(numeroPais) : 'Selecciona un pais'}
+              </Text>
               <MaterialIcons name="expand-more" size={22} color="#BCC9CB" />
-            </View>
+            </TouchableOpacity>
             {errors.numeroPais ? <Text style={styles.fieldError}>{errors.numeroPais}</Text> : null}
           </View>
 
           {/* Dirección */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Dirección</Text>
-            <View style={styles.inputWrapper}>
+            <Text style={styles.fieldLabel}>Domicilio Legal</Text>
+            <View style={[styles.inputWrapper, errors.direccion && styles.inputError]}>
               <TextInput
                 style={styles.input}
                 value={direccion}
@@ -297,6 +310,7 @@ export default function RegisterStep1Screen({ navigation }) {
                 autoCapitalize="sentences"
               />
             </View>
+            {errors.direccion ? <Text style={styles.fieldError}>{errors.direccion}</Text> : null}
           </View>
 
           {/* Validación de identidad */}
@@ -363,6 +377,50 @@ export default function RegisterStep1Screen({ navigation }) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={countryPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCountryPickerVisible(false)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setCountryPickerVisible(false)}>
+          <Pressable style={styles.sourceSheet}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>Pais de residencia</Text>
+            <Text style={styles.sheetText}>Elegi el pais que corresponde a tu documento.</Text>
+
+            {COUNTRY_OPTIONS.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                style={[
+                  styles.sourceOption,
+                  numeroPais === option.value && styles.sourceOptionSelected,
+                ]}
+                onPress={() => {
+                  setNumeroPais(option.value);
+                  setErrors((current) => ({ ...current, numeroPais: undefined }));
+                  setCountryPickerVisible(false);
+                }}
+                activeOpacity={0.8}
+              >
+                <View style={styles.sourceIcon}>
+                  <MaterialIcons name="public" size={22} color={colors.primaryContainer} />
+                </View>
+                <View style={styles.sourceTextBlock}>
+                  <Text style={styles.sourceTitle}>{option.label}</Text>
+                  <Text style={styles.sourceSubtitle}>Codigo +{option.value}</Text>
+                </View>
+                {numeroPais === option.value ? (
+                  <MaterialIcons name="check" size={22} color={colors.primaryContainer} />
+                ) : (
+                  <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={!!pickerTarget}
@@ -487,6 +545,18 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSizeMD,
     color: colors.textPrimary,
     fontWeight: typography.fontWeightMedium,
+  },
+  selectWrapper: {
+    justifyContent: 'space-between',
+  },
+  selectText: {
+    flex: 1,
+    fontSize: typography.fontSizeMD,
+    color: colors.textPrimary,
+    fontWeight: typography.fontWeightMedium,
+  },
+  selectPlaceholder: {
+    color: '#BCC9CB',
   },
   fieldError: {
     fontSize: typography.fontSizeXS,
@@ -636,10 +706,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: 68,
     borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     backgroundColor: colors.inputBg,
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.md,
     gap: spacing.md,
+  },
+  sourceOptionSelected: {
+    borderColor: colors.primaryContainer,
+    backgroundColor: 'rgba(15,163,177,0.08)',
   },
   sourceIcon: {
     width: 42,

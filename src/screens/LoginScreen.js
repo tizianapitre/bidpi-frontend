@@ -292,11 +292,11 @@ const styles = StyleSheet.create({
 
   // Card
   card: {
-    backgroundColor: 'rgba(255,255,255,0.85)',
+    backgroundColor: colors.white,
     borderRadius: 32,
     padding: spacing.xxxl,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.6)',
+    borderColor: colors.border,
     shadowColor: '#191C1D',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.04,
@@ -388,6 +388,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 56,
     borderRadius: 12,
+    backgroundColor: '#fff',
     borderWidth: 2,
     borderColor: colors.primaryContainer,
     alignItems: 'center',

@@ -137,7 +137,7 @@ export default function RegisterStep1SuccessScreen({ navigation, route }) {
           <View style={styles.infoCard}>
             <MaterialIcons name="mail-outline" size={20} color={colors.primaryContainer} style={styles.infoIcon} />
             <Text style={styles.infoText}>
-              Esta pantalla se actualizará automáticamente cuando tu cuenta sea aprobada. Recibirás un código por email.
+              Recibirás un código por email cuando tu cuenta sea aprobada.
             </Text>
           </View>
         )}

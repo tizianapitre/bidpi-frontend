@@ -3,6 +3,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { colors, typography } from '../theme';
+import { getPendingEmail, getRegistrationStep } from '../utils/storage';
 
 const ITEMS = [
   { key: 'home',     label: 'Home',     iconActive: 'home',         iconInactive: 'home',           screen: 'Home' },
@@ -13,13 +14,22 @@ const ITEMS = [
 export default function BottomNavBar({ navigation, activeTab = 'home' }) {
   const { isAuthenticated } = useAuth();
 
-  const handlePress = (screen) => {
+  const handlePress = async (item) => {
     if (!navigation) return;
-    if (screen === 'Profile' && !isAuthenticated) {
+    if ((item.key === 'subastas' || item.screen === 'Profile') && !isAuthenticated) {
+      const step = await getRegistrationStep();
+      if (step === 'pending_validation') {
+        const email = await getPendingEmail();
+        navigation.getParent()?.navigate('Login', {
+          screen: 'RegisterStep1Success',
+          params: { email },
+        });
+        return;
+      }
       navigation.getParent()?.navigate('Login');
       return;
     }
-    navigation.navigate(screen);
+    navigation.navigate(item.screen);
   };
 
   return (
@@ -30,7 +40,7 @@ export default function BottomNavBar({ navigation, activeTab = 'home' }) {
           <TouchableOpacity
             key={item.key}
             style={[styles.item, active && styles.itemActive]}
-            onPress={() => handlePress(item.screen)}
+            onPress={() => handlePress(item)}
             activeOpacity={0.75}
           >
             <MaterialIcons

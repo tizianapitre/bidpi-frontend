@@ -11,7 +11,7 @@ export default function Input({
   keyboardType,
   autoCapitalize = 'none',
   error,
-  editable = true,
+  editablegit  = true,
   ...props
 }) {
   const [visible, setVisible] = useState(false);

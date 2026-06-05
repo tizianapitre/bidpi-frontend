@@ -11,6 +11,8 @@ import PaymentMethodsScreen from '../screens/PaymentMethodsScreen';
 import PenaltiesScreen from '../screens/PenaltiesScreen';
 import PenaltyDetailScreen from '../screens/PenaltyDetailScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import SaleRequestCreateScreen from '../screens/SaleRequestCreateScreen';
+import SaleRequestsScreen from '../screens/SaleRequestsScreen';
 import { colors } from '../theme';
 
 const Stack = createNativeStackNavigator();
@@ -36,6 +38,8 @@ export default function MainNavigator() {
       <Stack.Screen name="AddCreditCard"      component={AddCreditCardScreen}       options={{ headerShown: false, animation: 'fade' }} />
       <Stack.Screen name="AddBankAccount"     component={AddBankAccountScreen}      options={{ headerShown: false, animation: 'fade' }} />
       <Stack.Screen name="AddCertifiedCheck"  component={AddCertifiedCheckScreen}   options={{ headerShown: false, animation: 'fade' }} />
+      <Stack.Screen name="SaleRequestCreate"  component={SaleRequestCreateScreen}   options={{ headerShown: false, animation: 'fade' }} />
+      <Stack.Screen name="SaleRequests"       component={SaleRequestsScreen}        options={{ headerShown: false, animation: 'fade' }} />
     </Stack.Navigator>
   );
 }

@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -55,10 +54,6 @@ export default function ProfileScreen({ navigation }) {
   const categoria = profile?.categoria ?? user?.categoria ?? null;
   const catLabel  = categoria ? (CAT_LABELS[categoria] ?? categoria) : 'Socio';
   const inicial   = nombre.charAt(0).toUpperCase();
-
-  const handleComingSoon = (feature) => {
-    Alert.alert('Próximamente', `${feature} estará disponible en la próxima versión.`);
-  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -142,7 +137,7 @@ export default function ProfileScreen({ navigation }) {
 
           <TouchableOpacity
             style={styles.actionWrapper}
-            onPress={() => handleComingSoon('Solicitar publicar artículo')}
+            onPress={() => navigation.navigate('SaleRequestCreate')}
             activeOpacity={0.88}
           >
             <LinearGradient
@@ -152,13 +147,13 @@ export default function ProfileScreen({ navigation }) {
               style={styles.actionBtn}
             >
               <MaterialIcons name="add-box" size={20} color="#fff" style={styles.actionIcon} />
-              <Text style={styles.actionBtnText}>Solicitar publicar artículo</Text>
+              <Text style={styles.actionBtnText}>Solicitar publicar articulo</Text>
             </LinearGradient>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.actionWrapper}
-            onPress={() => handleComingSoon('Ver mis solicitudes')}
+            onPress={() => navigation.navigate('SaleRequests')}
             activeOpacity={0.88}
           >
             <LinearGradient

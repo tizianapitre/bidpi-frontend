@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { colors, spacing, typography } from '../theme';
 
@@ -36,17 +37,7 @@ export default function AddPaymentMethodScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => navigation.goBack()}
-          activeOpacity={0.7}
-        >
-          <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />
-        </TouchableOpacity>
-        <Text style={styles.headerLogo}>bidpi</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <BackHeader onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.flex}
@@ -89,30 +80,6 @@ export default function AddPaymentMethodScreen({ navigation }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-
-  header: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    backgroundColor: 'rgba(248,249,250,0.9)',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerLogo: {
-    fontSize: 22,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.primaryContainer,
-    letterSpacing: -0.5,
-  },
-  headerSpacer: { width: 40 },
 
   scroll: {
     flexGrow: 1,

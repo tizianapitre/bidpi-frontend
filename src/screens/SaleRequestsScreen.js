@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import {
   acceptSaleConditions,
@@ -205,13 +206,7 @@ export default function SaleRequestsScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-          <MaterialIcons name="arrow-back" size={25} color={colors.primaryContainer} />
-        </TouchableOpacity>
-        <Text style={styles.logo}>bidpi</Text>
-        <Text style={styles.headerTitle}>Mis solicitudes</Text>
-      </View>
+      <BackHeader onBack={() => navigation.goBack()} />
 
       {loading ? (
         <View style={styles.loading}>
@@ -260,34 +255,6 @@ const statusIndex = (status) => {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  header: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    paddingHorizontal: spacing.xxl,
-    backgroundColor: colors.background,
-  },
-  backBtn: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logo: {
-    fontSize: 22,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.primaryContainer,
-    letterSpacing: -0.5,
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: 'center',
-    fontSize: typography.fontSizeXL,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.textPrimary,
-    marginRight: 50,
-  },
   loading: {
     flex: 1,
     alignItems: 'center',

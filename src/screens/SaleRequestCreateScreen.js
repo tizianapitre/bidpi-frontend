@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { createSaleRequest } from '../services/saleRequestService';
 import { colors, spacing, typography } from '../theme';
@@ -67,32 +68,50 @@ export default function SaleRequestCreateScreen({ navigation }) {
   };
 
   const pickFromCamera = async (target) => {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Camara no disponible', 'Habilita el permiso de camara para tomar fotos del articulo.');
-      return;
+    try {
+      const { status, canAskAgain } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Camara no disponible',
+          canAskAgain
+            ? 'Habilita el permiso de camara para tomar fotos del articulo.'
+            : 'El permiso de camara esta bloqueado. Habilitalo desde la configuracion del telefono.'
+        );
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: 'images',
+        allowsEditing: false,
+        quality: 0.85,
+      });
+      handlePickerResult(result, target);
+    } catch {
+      Alert.alert('Camara no disponible', 'No se pudo abrir la camara en este dispositivo.');
     }
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: false,
-      quality: 0.85,
-    });
-    handlePickerResult(result, target);
   };
 
   const pickFromLibrary = async (target) => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Galeria no disponible', 'Habilita el acceso a tus fotos para seleccionar imagenes del articulo.');
-      return;
+    try {
+      const { status, canAskAgain } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Galeria no disponible',
+          canAskAgain
+            ? 'Habilita el acceso a tus fotos para seleccionar imagenes del articulo.'
+            : 'El permiso de galeria esta bloqueado. Habilitalo desde la configuracion del telefono.'
+        );
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: 'images',
+        allowsMultipleSelection: target === 'fotos',
+        selectionLimit: target === 'fotos' ? Math.max(MAX_PHOTOS - fotos.length, 1) : 1,
+        quality: 0.85,
+      });
+      handlePickerResult(result, target);
+    } catch {
+      Alert.alert('Galeria no disponible', 'No se pudo abrir la galeria en este dispositivo.');
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsMultipleSelection: target === 'fotos',
-      selectionLimit: target === 'fotos' ? Math.max(MAX_PHOTOS - fotos.length, 1) : 1,
-      quality: 0.85,
-    });
-    handlePickerResult(result, target);
   };
 
   const handlePickerResult = (result, target) => {
@@ -194,6 +213,8 @@ export default function SaleRequestCreateScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <BackHeader onBack={() => navigation.goBack()} />
+
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           style={styles.flex}
@@ -201,14 +222,6 @@ export default function SaleRequestCreateScreen({ navigation }) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.header}>
-            <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-              <MaterialIcons name="arrow-back" size={25} color={colors.primaryContainer} />
-            </TouchableOpacity>
-            <Text style={styles.logo}>bidpi</Text>
-            <View style={styles.headerSpacer} />
-          </View>
-
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${Math.max(progress * 100, 22)}%` }]} />
           </View>
@@ -409,25 +422,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.huge,
   },
-  header: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  backBtn: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logo: {
-    fontSize: typography.fontSizeSM,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.primaryContainer,
-  },
-  headerSpacer: { flex: 1 },
   progressTrack: {
     height: 8,
     borderRadius: 999,

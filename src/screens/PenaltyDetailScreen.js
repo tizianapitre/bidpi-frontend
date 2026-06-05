@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '../context/AuthContext';
+import BackHeader from '../components/BackHeader';
 import { payPenalty } from '../services/penaltyService';
 import { colors, spacing, typography } from '../theme';
 
@@ -58,13 +58,10 @@ const PAYMENT_OPTIONS = ['Tarjeta', 'Banco', 'Cheque'];
 
 // ─── Componente ───────────────────────────────────────────────────────────────
 export default function PenaltyDetailScreen({ navigation, route }) {
-  const { user } = useAuth();
   const penalty = normalizePenalty(route.params?.penalty ?? null);
 
   const [selectedMethod, setSelectedMethod] = useState(PAYMENT_OPTIONS[0]);
   const [paying, setPaying] = useState(false);
-
-  const inicial = (user?.nombre ?? 'U').charAt(0).toUpperCase();
 
   const openMethodPicker = () => {
     Alert.alert(
@@ -111,21 +108,7 @@ export default function PenaltyDetailScreen({ navigation, route }) {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={styles.closeBtn}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <MaterialIcons name="close" size={22} color={colors.textMuted} />
-          </TouchableOpacity>
-          <Text style={styles.headerLogo}>bidpi</Text>
-        </View>
-        <View style={styles.avatarCircle}>
-          <Text style={styles.avatarText}>{inicial}</Text>
-        </View>
-      </View>
+      <BackHeader onBack={() => navigation.goBack()} />
 
       {/* ── Contenido ──────────────────────────────────────────────────── */}
       <ScrollView
@@ -251,49 +234,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-
-  // Header
-  header: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xxl,
-    backgroundColor: 'rgba(248,249,250,0.9)',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerLogo: {
-    fontSize: 22,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.primaryContainer,
-    letterSpacing: -0.5,
-  },
-  avatarCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 13,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.textMuted,
   },
 
   // Scroll

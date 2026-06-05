@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { createCertifiedCheck } from '../services/paymentMethodService';
 import { colors, spacing, typography } from '../theme';
@@ -39,21 +40,27 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
   };
 
   const pickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert(
-        'Permiso denegado',
-        'Se necesita acceso a la galería para seleccionar la imagen del cheque.'
-      );
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.85,
-    });
-    if (!result.canceled && result.assets?.length > 0) {
-      setImage(result.assets[0]);
+    try {
+      const { status, canAskAgain } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Galeria no disponible',
+          canAskAgain
+            ? 'Se necesita acceso a la galeria para seleccionar la imagen del cheque.'
+            : 'El permiso de galeria esta bloqueado. Habilitalo desde la configuracion del telefono.'
+        );
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: 'images',
+        allowsEditing: true,
+        quality: 0.85,
+      });
+      if (!result.canceled && result.assets?.length > 0) {
+        setImage(result.assets[0]);
+      }
+    } catch {
+      Alert.alert('Galeria no disponible', 'No se pudo abrir la galeria en este dispositivo.');
     }
   };
 
@@ -99,17 +106,7 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={handleBack}
-          activeOpacity={0.7}
-        >
-          <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />
-        </TouchableOpacity>
-        <Text style={styles.headerLogo}>bidpi</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <BackHeader onBack={handleBack} />
 
       <ScrollView
         style={styles.flex}
@@ -207,25 +204,6 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-
-  header: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    backgroundColor: 'rgba(248,249,250,0.9)',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  headerLogo: {
-    fontSize: 22,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.primaryContainer,
-    letterSpacing: -0.5,
-  },
-  headerSpacer: { width: 40 },
 
   scroll: {
     flexGrow: 1,

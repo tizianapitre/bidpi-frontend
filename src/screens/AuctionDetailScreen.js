@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { useAuth } from '../context/AuthContext';
 import { getAuction, getCatalog } from '../services/auctionService';
@@ -113,16 +114,7 @@ export default function AuctionDetailScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      {/* Top bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.topBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-          <MaterialIcons name="arrow-back" size={22} color={colors.primaryContainer} />
-        </TouchableOpacity>
-        <Text style={styles.topTitle}>Detalles de la Subasta</Text>
-        <TouchableOpacity style={styles.topBtn} activeOpacity={0.7}>
-          <MaterialIcons name="share" size={22} color={colors.primaryContainer} />
-        </TouchableOpacity>
-      </View>
+      <BackHeader onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.flex}
@@ -248,31 +240,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   scroll: { paddingBottom: spacing.huge },
-
-  // Top bar
-  topBar: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    backgroundColor: 'rgba(248,249,250,0.95)',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  topBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surfaceContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topTitle: {
-    fontSize: typography.fontSizeMD,
-    fontWeight: typography.fontWeightSemiBold,
-    color: colors.textPrimary,
-  },
 
   // Hero
   hero: {

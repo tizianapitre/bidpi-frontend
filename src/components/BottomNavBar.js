@@ -1,6 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useAuth } from '../context/AuthContext';
 import { colors, typography } from '../theme';
 
 const ITEMS = [
@@ -10,8 +11,14 @@ const ITEMS = [
 ];
 
 export default function BottomNavBar({ navigation, activeTab = 'home' }) {
+  const { isAuthenticated } = useAuth();
+
   const handlePress = (screen) => {
     if (!navigation) return;
+    if (screen === 'Profile' && !isAuthenticated) {
+      navigation.getParent()?.navigate('Login');
+      return;
+    }
     navigation.navigate(screen);
   };
 

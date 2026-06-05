@@ -34,17 +34,45 @@ const CAT_LABELS = {
   platino:  'Socio Platino',
 };
 
+const firstText = (...values) => {
+  const value = values.find((item) => typeof item === 'string' && item.trim());
+  return value ? value.trim() : '—';
+};
+
+const getEmailFromToken = (token) => {
+  try {
+    const payload = token?.split('.')?.[1];
+    if (!payload || typeof atob !== 'function') return null;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const json = decodeURIComponent(
+      atob(padded)
+        .split('')
+        .map((char) => `%${`00${char.charCodeAt(0).toString(16)}`.slice(-2)}`)
+        .join('')
+    );
+    return JSON.parse(json)?.sub ?? null;
+  } catch {
+    return null;
+  }
+};
+
 export default function ProfileScreen({ navigation }) {
-  const { user, logout } = useAuth();
+  const { user, token, logout, isAuthenticated } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      navigation.getParent()?.navigate('Login');
+      return;
+    }
+
     getMe()
       .then(setProfile)
       .catch(() => setProfile(null))
       .finally(() => setLoadingProfile(false));
-  }, []);
+  }, [isAuthenticated, navigation]);
 
   const handleLogout = async () => {
     await logout();
@@ -54,7 +82,10 @@ export default function ProfileScreen({ navigation }) {
     });
   };
 
+  if (!isAuthenticated) return null;
+
   const nombre    = profile?.nombre    ?? user?.nombre    ?? '—';
+  const email     = firstText(profile?.email, user?.email, getEmailFromToken(token));
   const documento = profile?.documento ?? '—';
   const direccion = profile?.direccion ?? '—';
   const numeroPais = profile?.numeroPais;
@@ -108,6 +139,11 @@ export default function ProfileScreen({ navigation }) {
           </View>
         ) : (
           <View style={styles.dataCard}>
+            <View style={styles.dataRow}>
+              <Text style={styles.dataLabel}>Email</Text>
+              <Text style={styles.dataValue} numberOfLines={1}>{email}</Text>
+            </View>
+            <View style={styles.separator} />
             <View style={styles.dataRow}>
               <Text style={styles.dataLabel}>Documento</Text>
               <Text style={styles.dataValue}>{documento}</Text>

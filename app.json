@@ -5,6 +5,20 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "jsEngine": "jsc",
-    "userInterfaceStyle": "light"
+    "userInterfaceStyle": "light",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bidpi necesita acceder a tus fotos para subir imagenes del DNI y de tus productos.",
+          "cameraPermission": "Bidpi necesita acceder a la camara para sacar fotos del DNI y de tus productos."
+        }
+      ]
+    ],
+    "android": {
+      "permissions": [
+        "CAMERA"
+      ]
+    }
   }
 }

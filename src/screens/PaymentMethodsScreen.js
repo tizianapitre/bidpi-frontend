@@ -12,8 +12,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
-import { useAuth } from '../context/AuthContext';
 import { deletePaymentMethod, getPaymentMethods } from '../services/paymentMethodService';
 import { colors, spacing, typography } from '../theme';
 
@@ -24,13 +24,10 @@ const TYPE_CONFIG = {
 };
 
 export default function PaymentMethodsScreen({ navigation }) {
-  const { user } = useAuth();
   const [methods, setMethods]   = useState([]);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState(null);
   const [deleting, setDeleting] = useState(null);
-
-  const inicial = (user?.nombre ?? 'U').charAt(0).toUpperCase();
 
   const fetchMethods = useCallback(async () => {
     setLoading(true);
@@ -79,19 +76,7 @@ export default function PaymentMethodsScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={() => navigation.navigate('Profile')}
-          activeOpacity={0.7}
-        >
-          <MaterialIcons name="arrow-back" size={22} color={colors.textMuted} />
-        </TouchableOpacity>
-        <Text style={styles.headerLogo}>bidpi</Text>
-        <View style={styles.avatarCircle}>
-          <Text style={styles.avatarText}>{inicial}</Text>
-        </View>
-      </View>
+      <BackHeader onBack={() => navigation.navigate('Profile')} />
 
       {/* ── Contenido ──────────────────────────────────────────────────── */}
       <ScrollView
@@ -309,44 +294,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   flex: { flex: 1 },
-
-  // Header
-  header: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xxl,
-    backgroundColor: 'rgba(248,249,250,0.9)',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerLogo: {
-    fontSize: 22,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.primaryContainer,
-    letterSpacing: -0.5,
-  },
-  avatarCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 13,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.textMuted,
-  },
 
   // Scroll
   scroll: {

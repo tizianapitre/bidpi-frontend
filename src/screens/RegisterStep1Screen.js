@@ -7,7 +7,9 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +18,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BackHeader from '../components/BackHeader';
 import { registerStep1 } from '../services/authService';
 import { colors, spacing, typography } from '../theme';
 import { savePendingEmail, saveRegistrationStep } from '../utils/storage';
@@ -35,21 +38,77 @@ export default function RegisterStep1Screen({ navigation }) {
   const [fotoDorso, setFotoDorso] = useState(null);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [pickerTarget, setPickerTarget] = useState(null);
 
-  const pickImage = async (setter) => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permiso denegado', 'Necesitamos acceso a tu galería para subir fotos del documento.');
-      return;
+  const openPickerOptions = (target) => setPickerTarget(target);
+  const closePickerOptions = () => setPickerTarget(null);
+
+  const setPickedImage = (target, asset) => {
+    if (target === 'frente') setFotoFrente(asset);
+    if (target === 'dorso') setFotoDorso(asset);
+  };
+
+  const chooseCamera = () => {
+    const target = pickerTarget;
+    closePickerOptions();
+    if (target) pickFromCamera(target);
+  };
+
+  const chooseLibrary = () => {
+    const target = pickerTarget;
+    closePickerOptions();
+    if (target) pickFromLibrary(target);
+  };
+
+  const pickFromCamera = async (target) => {
+    try {
+      const { status, canAskAgain } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Camara no disponible',
+          canAskAgain
+            ? 'Habilita el permiso de camara para tomar fotos del documento.'
+            : 'El permiso de camara esta bloqueado. Habilitalo desde la configuracion del telefono.'
+        );
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: 'images',
+        quality: 0.8,
+        allowsEditing: true,
+        aspect: [3, 2],
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        setPickedImage(target, result.assets[0]);
+      }
+    } catch {
+      Alert.alert('Camara no disponible', 'No se pudo abrir la camara en este dispositivo.');
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.8,
-      allowsEditing: true,
-      aspect: [3, 2],
-    });
-    if (!result.canceled && result.assets?.[0]) {
-      setter(result.assets[0]);
+  };
+
+  const pickFromLibrary = async (target) => {
+    try {
+      const { status, canAskAgain } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Galeria no disponible',
+          canAskAgain
+            ? 'Habilita el acceso a tus fotos para seleccionar imagenes del documento.'
+            : 'El permiso de galeria esta bloqueado. Habilitalo desde la configuracion del telefono.'
+        );
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: 'images',
+        quality: 0.8,
+        allowsEditing: true,
+        aspect: [3, 2],
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        setPickedImage(target, result.assets[0]);
+      }
+    } catch {
+      Alert.alert('Galeria no disponible', 'No se pudo abrir la galeria en este dispositivo.');
     }
   };
 
@@ -125,14 +184,7 @@ export default function RegisterStep1Screen({ navigation }) {
       <View style={styles.decorRight} pointerEvents="none" />
       <View style={styles.decorLeft} pointerEvents="none" />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-          <MaterialIcons name="arrow-back" size={24} color={colors.primary} />
-        </TouchableOpacity>
-        <Text style={styles.headerLogo}>bidpi</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <BackHeader onBack={() => navigation.goBack()} />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -256,7 +308,7 @@ export default function RegisterStep1Screen({ navigation }) {
                 subtitle="JPG o PNG, máx 5MB"
                 iconName="credit-card"
                 image={fotoFrente}
-                onPress={() => pickImage(setFotoFrente)}
+                onPress={() => openPickerOptions('frente')}
                 hasError={!!errors.fotoFrente}
               />
               <UploadBlock
@@ -264,7 +316,7 @@ export default function RegisterStep1Screen({ navigation }) {
                 subtitle="JPG o PNG, máx 5MB"
                 iconName="flip"
                 image={fotoDorso}
-                onPress={() => pickImage(setFotoDorso)}
+                onPress={() => openPickerOptions('dorso')}
                 hasError={!!errors.fotoDorso}
               />
             </View>
@@ -311,6 +363,43 @@ export default function RegisterStep1Screen({ navigation }) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={!!pickerTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={closePickerOptions}
+      >
+        <Pressable style={styles.modalOverlay} onPress={closePickerOptions}>
+          <Pressable style={styles.sourceSheet}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>Agregar foto</Text>
+            <Text style={styles.sheetText}>Saca una foto ahora o elegi una imagen de tu galeria.</Text>
+
+            <TouchableOpacity style={styles.sourceOption} onPress={chooseCamera} activeOpacity={0.8}>
+              <View style={styles.sourceIcon}>
+                <MaterialIcons name="photo-camera" size={22} color={colors.primaryContainer} />
+              </View>
+              <View style={styles.sourceTextBlock}>
+                <Text style={styles.sourceTitle}>Usar camara</Text>
+                <Text style={styles.sourceSubtitle}>Tomar una foto del documento</Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.sourceOption} onPress={chooseLibrary} activeOpacity={0.8}>
+              <View style={styles.sourceIcon}>
+                <MaterialIcons name="photo-library" size={22} color={colors.primaryContainer} />
+              </View>
+              <View style={styles.sourceTextBlock}>
+                <Text style={styles.sourceTitle}>Elegir de galeria</Text>
+                <Text style={styles.sourceSubtitle}>Subir imagenes del celular</Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} />
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -343,30 +432,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(153,246,112,0.10)',
     zIndex: 0,
   },
-
-  // Header
-  header: {
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xxl,
-    backgroundColor: 'rgba(248,249,250,0.8)',
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerLogo: {
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-    color: colors.primary,
-  },
-  headerSpacer: { width: 40 },
 
   // Scroll
   scroll: {
@@ -532,5 +597,68 @@ const styles = StyleSheet.create({
   legalLink: {
     color: colors.primary,
     fontWeight: '700',
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(25,28,29,0.35)',
+  },
+  sourceSheet: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: spacing.xxl,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxxl,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 42,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: '#D6DEE0',
+    marginBottom: spacing.xl,
+  },
+  sheetTitle: {
+    color: colors.textPrimary,
+    fontSize: typography.fontSizeXL,
+    fontWeight: typography.fontWeightExtraBold,
+    marginBottom: spacing.xs,
+  },
+  sheetText: {
+    color: colors.textMuted,
+    fontSize: typography.fontSizeSM,
+    lineHeight: 20,
+    marginBottom: spacing.xl,
+  },
+  sourceOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 68,
+    borderRadius: 16,
+    backgroundColor: colors.inputBg,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    gap: spacing.md,
+  },
+  sourceIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(15,163,177,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sourceTextBlock: { flex: 1 },
+  sourceTitle: {
+    color: colors.textPrimary,
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightExtraBold,
+    marginBottom: 2,
+  },
+  sourceSubtitle: {
+    color: colors.textMuted,
+    fontSize: typography.fontSizeXS,
+    fontWeight: typography.fontWeightMedium,
   },
 });

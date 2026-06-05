@@ -27,11 +27,12 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const data = await loginService(email, password);
+    const userWithEmail = { ...data.user, email };
     await saveToken(data.token);
-    await saveUser(data.user);
+    await saveUser(userWithEmail);
     setToken(data.token);
-    setUser(data.user);
-    return data;
+    setUser(userWithEmail);
+    return { ...data, user: userWithEmail };
   };
 
   const logout = async () => {

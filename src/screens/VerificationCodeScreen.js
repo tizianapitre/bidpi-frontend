@@ -94,6 +94,9 @@ export default function VerificationCodeScreen({ navigation }) {
               keyboardType="numeric"
               maxLength={6}
               autoFocus
+              caretHidden
+              selectionColor="transparent"
+              textContentType="oneTimeCode"
             />
             <View style={styles.boxesRow}>
               {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -227,12 +230,14 @@ const styles = StyleSheet.create({
   // Cajas de código
   boxesWrapper: {
     marginBottom: spacing.xl,
+    position: 'relative',
   },
   hiddenInput: {
     position: 'absolute',
     opacity: 0,
-    width: 1,
-    height: 1,
+    width: '100%',
+    height: '100%',
+    zIndex: 2,
   },
   boxesRow: {
     flexDirection: 'row',

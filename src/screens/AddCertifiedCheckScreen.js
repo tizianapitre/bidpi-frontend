@@ -4,7 +4,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -25,8 +24,15 @@ const ACTIVE_TAB = 2;
 export default function AddCertifiedCheckScreen({ navigation, route }) {
   const fromRegistration = route.params?.fromRegistration ?? false;
 
-  const [image, setImage]         = useState(null);
+  const [image, setImage] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
+
+  const clearImageError = () => {
+    if (errors.image) setErrors((current) => ({ ...current, image: undefined }));
+    if (formError) setFormError('');
+  };
 
   const handleBack = () => {
     if (fromRegistration) navigation.navigate('RegistrationPayment');
@@ -43,60 +49,67 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
     try {
       const { status, canAskAgain } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert(
-          'Galeria no disponible',
-          canAskAgain
-            ? 'Se necesita acceso a la galeria para seleccionar la imagen del cheque.'
-            : 'El permiso de galeria esta bloqueado. Habilitalo desde la configuracion del telefono.'
-        );
+        setErrors((current) => ({
+          ...current,
+          image: canAskAgain
+            ? 'Habilita el acceso a la galeria para seleccionar la imagen del cheque.'
+            : 'El permiso de galeria esta bloqueado. Habilitalo desde la configuracion del telefono.',
+        }));
         return;
       }
+
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: 'images',
         allowsEditing: true,
         quality: 0.85,
       });
+
       if (!result.canceled && result.assets?.length > 0) {
         setImage(result.assets[0]);
+        clearImageError();
       }
     } catch {
-      Alert.alert('Galeria no disponible', 'No se pudo abrir la galeria en este dispositivo.');
+      setErrors((current) => ({
+        ...current,
+        image: 'No se pudo abrir la galeria en este dispositivo.',
+      }));
+    }
+  };
+
+  const validate = () => {
+    const nextErrors = {};
+    if (!image) nextErrors.image = 'Selecciona una imagen del cheque certificado.';
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const finishSuccessfully = async () => {
+    if (fromRegistration) {
+      await clearRegistrationState();
+      navigation.getParent()?.navigate('Main');
+    } else {
+      navigation.navigate('PaymentMethods');
     }
   };
 
   const handleSubmit = async () => {
-    if (!image) {
-      Alert.alert('Campo requerido', 'Seleccioná una imagen del cheque certificado.');
-      return;
-    }
+    setFormError('');
+    if (!validate()) return;
+
     setSubmitting(true);
     try {
       await createCertifiedCheck({ chequeImagen: image });
-      Alert.alert('Cheque enviado', 'Tu cheque fue enviado para verificación.', [
-        {
-          text: 'OK',
-          onPress: async () => {
-            if (fromRegistration) {
-              await clearRegistrationState();
-              navigation.getParent()?.navigate('Main');
-            } else {
-              navigation.navigate('PaymentMethods');
-            }
-          },
-        },
-      ]);
+      await finishSuccessfully();
     } catch (err) {
       const status = err?.status;
       if (!status) {
-        Alert.alert('Sin conexión', 'No se pudo conectar con el servidor. Verificá que el backend esté corriendo.');
-      } else if (status === 400) {
-        Alert.alert('Imagen inválida', 'Revisá la imagen enviada.');
+        setFormError('No se pudo conectar con el servidor. Verifica que el backend este corriendo.');
+      } else if (status === 400 || status === 422) {
+        setFormError(err?.message ?? 'Revisa la imagen enviada.');
       } else if (status === 409) {
-        Alert.alert('Ya registrado', 'Este cheque ya fue registrado.');
-      } else if (status === 422) {
-        Alert.alert('Archivo inválido', 'El archivo enviado no es válido.');
+        setFormError(err?.message ?? 'Este cheque ya fue registrado.');
       } else {
-        Alert.alert('Error', err?.message ?? 'No se pudo enviar el cheque. Intentá de nuevo.');
+        setFormError(err?.message ?? 'No se pudo enviar el cheque. Intenta de nuevo.');
       }
     } finally {
       setSubmitting(false);
@@ -105,7 +118,6 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      {/* ── Header ─────────────────────────────────────────────────────── */}
       <BackHeader onBack={handleBack} />
 
       <ScrollView
@@ -113,7 +125,6 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Tabs ─────────────────────────────────────────────────────── */}
         <View style={styles.tabRow}>
           {TABS.map((tab, idx) => (
             <TouchableOpacity
@@ -122,32 +133,28 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
               onPress={() => handleTabPress(idx)}
               activeOpacity={0.8}
             >
-              <Text style={[styles.tabText, idx === ACTIVE_TAB && styles.tabTextActive]}>
-                {tab}
-              </Text>
+              <Text style={[styles.tabText, idx === ACTIVE_TAB && styles.tabTextActive]}>{tab}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* ── Descripción ──────────────────────────────────────────────── */}
         <Text style={styles.description}>
-          Subí una imagen nítida de tu cheque certificado.
+          Subi una imagen nitida de tu cheque certificado.
         </Text>
 
-        {/* ── Área de carga ────────────────────────────────────────────── */}
         <View style={styles.uploadSection}>
           <Text style={styles.uploadLabel}>Copia del Cheque</Text>
           <TouchableOpacity
-            style={[styles.uploadArea, image && styles.uploadAreaFilled]}
+            style={[
+              styles.uploadArea,
+              image && styles.uploadAreaFilled,
+              errors.image && styles.uploadAreaError,
+            ]}
             onPress={pickImage}
             activeOpacity={0.8}
           >
             {image ? (
-              <Image
-                source={{ uri: image.uri }}
-                style={styles.uploadImage}
-                resizeMode="cover"
-              />
+              <Image source={{ uri: image.uri }} style={styles.uploadImage} resizeMode="cover" />
             ) : (
               <View style={styles.uploadEmpty}>
                 <View style={styles.uploadIconCircle}>
@@ -158,6 +165,8 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
             )}
           </TouchableOpacity>
 
+          {!!errors.image && <Text style={styles.fieldError}>{errors.image}</Text>}
+
           {image && (
             <TouchableOpacity style={styles.changeBtn} onPress={pickImage} activeOpacity={0.7}>
               <MaterialIcons name="edit" size={15} color={colors.primaryContainer} />
@@ -166,15 +175,15 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
           )}
         </View>
 
-        {/* ── Nota de seguridad ────────────────────────────────────────── */}
         <View style={styles.securityNote}>
           <MaterialIcons name="verified-user" size={16} color={colors.primary} style={{ marginTop: 1 }} />
           <Text style={styles.securityNoteText}>
-            Tus datos están protegidos. El cheque será validado por nuestro departamento financiero en un plazo de 24-48h.
+            Tus datos estan protegidos. El cheque sera validado por nuestro departamento financiero en un plazo de 24-48h.
           </Text>
         </View>
 
-        {/* ── CTA ─────────────────────────────────────────────────────── */}
+        {!!formError && <Text style={styles.formError}>{formError}</Text>}
+
         <TouchableOpacity
           onPress={handleSubmit}
           activeOpacity={0.88}
@@ -204,14 +213,12 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-
   scroll: {
     flexGrow: 1,
     paddingHorizontal: spacing.xxl,
     paddingTop: spacing.xxl,
     paddingBottom: spacing.xl,
   },
-
   tabRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -231,7 +238,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   tabTextActive: { fontWeight: typography.fontWeightBold, color: '#fff' },
-
   description: {
     fontSize: typography.fontSizeSM,
     color: colors.textSecondary,
@@ -241,7 +247,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: typography.fontWeightMedium,
   },
-
   uploadSection: {
     marginBottom: spacing.xxl,
   },
@@ -270,6 +275,10 @@ const styles = StyleSheet.create({
     borderStyle: 'solid',
     borderColor: colors.primaryContainer,
   },
+  uploadAreaError: {
+    borderColor: colors.error,
+    backgroundColor: colors.errorLight,
+  },
   uploadEmpty: {
     alignItems: 'center',
     gap: spacing.md,
@@ -291,6 +300,12 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  fieldError: {
+    fontSize: typography.fontSizeXS,
+    color: colors.error,
+    marginTop: spacing.xs,
+    marginLeft: 4,
+  },
   changeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -303,7 +318,6 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeightBold,
     color: colors.primaryContainer,
   },
-
   securityNote: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -320,7 +334,13 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     fontWeight: typography.fontWeightMedium,
   },
-
+  formError: {
+    color: colors.error,
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightMedium,
+    marginBottom: spacing.md,
+    textAlign: 'center',
+  },
   ctaWrapper: {
     borderRadius: 12,
     overflow: 'hidden',

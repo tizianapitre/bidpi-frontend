@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -27,11 +26,18 @@ export default function AddBankAccountScreen({ navigation, route }) {
   const fromRegistration = route.params?.fromRegistration ?? false;
 
   const [titular, setTitular] = useState('');
-  const [banco, setBanco]     = useState('');
-  const [cbu, setCbu]         = useState('');
+  const [banco, setBanco] = useState('');
+  const [cbu, setCbu] = useState('');
   const [arsChecked, setArsChecked] = useState(false);
   const [usdChecked, setUsdChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
+
+  const clearFieldError = (field) => {
+    if (errors[field]) setErrors((current) => ({ ...current, [field]: undefined }));
+    if (formError) setFormError('');
+  };
 
   const handleBack = () => {
     if (fromRegistration) navigation.navigate('RegistrationPayment');
@@ -44,38 +50,38 @@ export default function AddBankAccountScreen({ navigation, route }) {
     else navigation.navigate('AddCertifiedCheck', { fromRegistration });
   };
 
-  const handleSubmit = async () => {
-    if (!titular.trim()) {
-      Alert.alert('Campo requerido', 'Ingresá el nombre del titular.');
-      return;
-    }
-    if (!banco.trim()) {
-      Alert.alert('Campo requerido', 'Ingresá el nombre del banco.');
-      return;
-    }
+  const validate = () => {
+    const nextErrors = {};
     const cbuClean = cbu.replace(/\s/g, '');
-    if (!cbuClean) {
-      Alert.alert('Campo requerido', 'Ingresá el CBU.');
-      return;
-    }
-    if (!/^\d+$/.test(cbuClean)) {
-      Alert.alert('CBU inválido', 'El CBU debe contener solo números.');
-      return;
-    }
-    if (cbuClean.length !== 22) {
-      Alert.alert('CBU inválido', 'El CBU debe tener exactamente 22 dígitos.');
-      return;
-    }
+
+    if (!titular.trim()) nextErrors.titular = 'Ingresa el nombre del titular.';
+    if (!banco.trim()) nextErrors.banco = 'Ingresa el nombre del banco.';
+    if (!cbuClean) nextErrors.cbu = 'Ingresa el CBU.';
+    else if (!/^\d+$/.test(cbuClean)) nextErrors.cbu = 'El CBU debe contener solo numeros.';
+    else if (cbuClean.length !== 22) nextErrors.cbu = 'El CBU debe tener exactamente 22 digitos.';
     if (!arsChecked && !usdChecked) {
-      Alert.alert('Moneda requerida', 'Seleccioná la moneda de la cuenta (ARS o USD).');
-      return;
-    }
-    if (arsChecked && usdChecked) {
-      Alert.alert('Una sola moneda', 'Una cuenta bancaria solo admite una moneda. Seleccioná ARS o USD.');
-      return;
+      nextErrors.moneda = 'Selecciona la moneda de la cuenta (ARS o USD).';
+    } else if (arsChecked && usdChecked) {
+      nextErrors.moneda = 'Una cuenta bancaria solo admite una moneda.';
     }
 
-    const moneda = arsChecked ? 'ARS' : 'USD';
+    setErrors(nextErrors);
+    return { valid: Object.keys(nextErrors).length === 0, cbuClean };
+  };
+
+  const finishSuccessfully = async () => {
+    if (fromRegistration) {
+      await clearRegistrationState();
+      navigation.getParent()?.navigate('Main');
+    } else {
+      navigation.navigate('PaymentMethods');
+    }
+  };
+
+  const handleSubmit = async () => {
+    setFormError('');
+    const { valid, cbuClean } = validate();
+    if (!valid) return;
 
     setSubmitting(true);
     try {
@@ -83,36 +89,19 @@ export default function AddBankAccountScreen({ navigation, route }) {
         titular: titular.trim(),
         cbu: cbuClean,
         banco: banco.trim(),
-        moneda,
+        moneda: arsChecked ? 'ARS' : 'USD',
       });
-      Alert.alert('Cuenta vinculada', 'Tu cuenta bancaria fue guardada correctamente.', [
-        {
-          text: 'OK',
-          onPress: async () => {
-            if (fromRegistration) {
-              await clearRegistrationState();
-              navigation.getParent()?.navigate('Main');
-            } else {
-              navigation.navigate('PaymentMethods');
-            }
-          },
-        },
-      ]);
+      await finishSuccessfully();
     } catch (err) {
       const status = err?.status;
       if (!status) {
-        Alert.alert(
-          'Sin conexión',
-          'No se pudo conectar con el servidor. Verificá que el backend esté corriendo.'
-        );
-      } else if (status === 400) {
-        Alert.alert('Datos inválidos', 'Revisá los datos ingresados.');
+        setFormError('No se pudo conectar con el servidor. Verifica que el backend este corriendo.');
+      } else if (status === 400 || status === 422) {
+        setFormError(err?.message ?? 'Revisa los datos ingresados.');
       } else if (status === 409) {
-        Alert.alert('Ya registrada', 'Este medio de pago ya está registrado.');
-      } else if (status === 422) {
-        Alert.alert('Datos inválidos', 'Los datos ingresados no son válidos.');
+        setFormError(err?.message ?? 'Este medio de pago ya esta registrado.');
       } else {
-        Alert.alert('Error', err?.message ?? 'No se pudo guardar la cuenta. Intentá de nuevo.');
+        setFormError(err?.message ?? 'No se pudo guardar la cuenta. Intenta de nuevo.');
       }
     } finally {
       setSubmitting(false);
@@ -121,7 +110,6 @@ export default function AddBankAccountScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      {/* ── Header ─────────────────────────────────────────────────────── */}
       <BackHeader onBack={handleBack} />
 
       <KeyboardAvoidingView
@@ -135,7 +123,6 @@ export default function AddBankAccountScreen({ navigation, route }) {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* ── Tabs ─────────────────────────────────────────────────────── */}
           <View style={styles.tabRow}>
             {TABS.map((tab, idx) => (
               <TouchableOpacity
@@ -144,14 +131,11 @@ export default function AddBankAccountScreen({ navigation, route }) {
                 onPress={() => handleTabPress(idx)}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.tabText, idx === ACTIVE_TAB && styles.tabTextActive]}>
-                  {tab}
-                </Text>
+                <Text style={[styles.tabText, idx === ACTIVE_TAB && styles.tabTextActive]}>{tab}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {/* ── Ilustración bancaria ───────────────────────────────────── */}
           <View style={styles.illustrationWrapper}>
             <LinearGradient
               colors={['#0FA3B1', '#81DC5A']}
@@ -162,43 +146,51 @@ export default function AddBankAccountScreen({ navigation, route }) {
               <MaterialIcons name="account-balance" size={64} color="rgba(255,255,255,0.92)" />
               <Text style={styles.illustrationTitle}>Transferencia Bancaria</Text>
               <Text style={styles.illustrationSubtitle}>
-                Vinculá tu cuenta para retiros y depósitos rápidos
+                Vincula tu cuenta para retiros y depositos rapidos
               </Text>
             </LinearGradient>
           </View>
 
-          {/* ── Formulario ───────────────────────────────────────────────── */}
           <View style={styles.form}>
-            <FormField label="Titular de la Cuenta">
+            <FormField label="Titular de la Cuenta" error={errors.titular}>
               <TextInput
-                style={styles.input}
-                placeholder="Ej. Juan Pérez"
+                style={[styles.input, errors.titular && styles.inputError]}
+                placeholder="Ej. Juan Perez"
                 placeholderTextColor={colors.textMuted}
                 value={titular}
-                onChangeText={setTitular}
+                onChangeText={(value) => {
+                  setTitular(value);
+                  clearFieldError('titular');
+                }}
                 autoCapitalize="words"
               />
             </FormField>
 
-            <FormField label="Nombre del Banco">
+            <FormField label="Nombre del Banco" error={errors.banco}>
               <TextInput
-                style={styles.input}
+                style={[styles.input, errors.banco && styles.inputError]}
                 placeholder="Ej. BBVA, Santander..."
                 placeholderTextColor={colors.textMuted}
                 value={banco}
-                onChangeText={setBanco}
+                onChangeText={(value) => {
+                  setBanco(value);
+                  clearFieldError('banco');
+                }}
                 autoCapitalize="words"
               />
             </FormField>
 
-            <FormField label="CBU / Número de Cuenta">
-              <View style={styles.inputRow}>
+            <FormField label="CBU / Numero de Cuenta" error={errors.cbu}>
+              <View style={[styles.inputRow, errors.cbu && styles.inputError]}>
                 <TextInput
                   style={[styles.input, styles.inputRowField]}
-                  placeholder="22 dígitos"
+                  placeholder="22 digitos"
                   placeholderTextColor={colors.textMuted}
                   value={cbu}
-                  onChangeText={(t) => setCbu(t.replace(/\D/g, '').slice(0, 22))}
+                  onChangeText={(value) => {
+                    setCbu(value.replace(/\D/g, '').slice(0, 22));
+                    clearFieldError('cbu');
+                  }}
                   keyboardType="numeric"
                   maxLength={22}
                 />
@@ -210,16 +202,16 @@ export default function AddBankAccountScreen({ navigation, route }) {
                 />
               </View>
             </FormField>
-
           </View>
 
-          {/* ── Monedas ──────────────────────────────────────────────────── */}
-          <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>Seleccioná las monedas que correspondan</Text>
+          <FormField label="Selecciona la moneda de la cuenta" error={errors.moneda}>
             <View style={styles.checkboxGroup}>
               <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => setArsChecked((v) => !v)}
+                style={[styles.checkboxRow, errors.moneda && styles.choiceError]}
+                onPress={() => {
+                  setArsChecked((value) => !value);
+                  clearFieldError('moneda');
+                }}
                 activeOpacity={0.7}
               >
                 <MaterialIcons
@@ -230,8 +222,11 @@ export default function AddBankAccountScreen({ navigation, route }) {
                 <Text style={styles.checkboxLabel}>ARS</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => setUsdChecked((v) => !v)}
+                style={[styles.checkboxRow, errors.moneda && styles.choiceError]}
+                onPress={() => {
+                  setUsdChecked((value) => !value);
+                  clearFieldError('moneda');
+                }}
                 activeOpacity={0.7}
               >
                 <MaterialIcons
@@ -242,9 +237,10 @@ export default function AddBankAccountScreen({ navigation, route }) {
                 <Text style={styles.checkboxLabel}>USD</Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </FormField>
 
-          {/* ── CTA ─────────────────────────────────────────────────────── */}
+          {!!formError && <Text style={styles.formError}>{formError}</Text>}
+
           <TouchableOpacity
             onPress={handleSubmit}
             activeOpacity={0.88}
@@ -272,12 +268,12 @@ export default function AddBankAccountScreen({ navigation, route }) {
   );
 }
 
-// ─── FormField ────────────────────────────────────────────────────────────────
-function FormField({ label, children }) {
+function FormField({ label, error, children }) {
   return (
     <View style={fieldStyles.wrap}>
       <Text style={fieldStyles.label}>{label}</Text>
       {children}
+      {!!error && <Text style={fieldStyles.error}>{error}</Text>}
     </View>
   );
 }
@@ -293,22 +289,23 @@ const fieldStyles = StyleSheet.create({
     marginBottom: spacing.sm,
     marginLeft: 4,
   },
+  error: {
+    fontSize: typography.fontSizeXS,
+    color: colors.error,
+    marginTop: spacing.xs,
+    marginLeft: 4,
+  },
 });
 
-// ─── Estilos ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-
-  // Scroll
   scroll: {
     flexGrow: 1,
     paddingHorizontal: spacing.xxl,
     paddingTop: spacing.xxl,
     paddingBottom: spacing.xl,
   },
-
-  // Tabs
   tabRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -321,20 +318,13 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
     backgroundColor: colors.surfaceContainer,
   },
-  tabPillActive: {
-    backgroundColor: colors.primaryContainer,
-  },
+  tabPillActive: { backgroundColor: colors.primaryContainer },
   tabText: {
     fontSize: typography.fontSizeSM,
     fontWeight: typography.fontWeightMedium,
     color: colors.textSecondary,
   },
-  tabTextActive: {
-    fontWeight: typography.fontWeightBold,
-    color: '#fff',
-  },
-
-  // Ilustración
+  tabTextActive: { fontWeight: typography.fontWeightBold, color: '#fff' },
   illustrationWrapper: {
     aspectRatio: 1.586,
     width: '100%',
@@ -366,15 +356,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
   },
-
-  // Form
   form: { marginBottom: spacing.lg },
-
-  // Inputs
   input: {
     height: 56,
     paddingHorizontal: spacing.xl,
     borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     backgroundColor: colors.inputBg,
     fontSize: typography.fontSizeMD,
     fontWeight: typography.fontWeightMedium,
@@ -386,17 +374,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.inputBg,
     borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     paddingRight: spacing.xl,
+  },
+  inputError: {
+    borderColor: colors.error,
+    backgroundColor: colors.errorLight,
   },
   inputRowField: {
     flex: 1,
     backgroundColor: 'transparent',
     borderRadius: 0,
+    borderWidth: 0,
     paddingRight: spacing.sm,
   },
   inputRowIcon: { marginLeft: spacing.sm },
-
-  // CTA
+  checkboxGroup: { gap: spacing.sm },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    backgroundColor: colors.inputBg,
+  },
+  choiceError: {
+    borderColor: colors.error,
+    backgroundColor: colors.errorLight,
+  },
+  checkboxLabel: {
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightMedium,
+    color: colors.textPrimary,
+  },
+  formError: {
+    color: colors.error,
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightMedium,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+    textAlign: 'center',
+  },
   ctaWrapper: {
     borderRadius: 12,
     overflow: 'hidden',
@@ -407,46 +429,11 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 6,
   },
-  ctaBtn: {
-    height: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-  },
+  ctaBtn: { height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   ctaBtnText: {
     color: '#fff',
     fontSize: typography.fontSizeMD,
     fontWeight: typography.fontWeightExtraBold,
     letterSpacing: 0.5,
-  },
-  // Monedas
-  fieldGroup: {
-    marginBottom: spacing.xl,
-  },
-  fieldLabel: {
-    fontSize: 10,
-    fontWeight: typography.fontWeightExtraBold,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
-    marginLeft: 4,
-  },
-  checkboxGroup: {
-    gap: spacing.sm,
-  },
-  checkboxRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderRadius: 10,
-    backgroundColor: colors.inputBg,
-  },
-  checkboxLabel: {
-    fontSize: typography.fontSizeMD,
-    fontWeight: typography.fontWeightMedium,
-    color: colors.textPrimary,
   },
 });

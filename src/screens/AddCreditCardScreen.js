@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -23,7 +22,6 @@ import { clearRegistrationState } from '../utils/storage';
 const TABS = ['Tarjeta', 'Banco', 'Cheque'];
 const ACTIVE_TAB = 0;
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 const detectMarca = (numero) => {
   const n = numero.replace(/\s/g, '');
   if (n.startsWith('4')) return 'VISA';
@@ -41,8 +39,8 @@ const formatExpiry = (text) => {
   return clean.length >= 3 ? `${clean.slice(0, 2)}/${clean.slice(2)}` : clean;
 };
 
-const parseExpiry = (v) => {
-  const parts = v.split('/');
+const parseExpiry = (value) => {
+  const parts = value.split('/');
   if (parts.length !== 2) return null;
   const mes = parseInt(parts[0], 10);
   let anio = parseInt(parts[1], 10);
@@ -51,19 +49,25 @@ const parseExpiry = (v) => {
   return { mes, anio };
 };
 
-// ─── Componente ───────────────────────────────────────────────────────────────
 export default function AddCreditCardScreen({ navigation, route }) {
   const fromRegistration = route.params?.fromRegistration ?? false;
 
   const [titular, setTitular] = useState('');
-  const [numero, setNumero]   = useState('');
-  const [venc, setVenc]       = useState('');
-  const [cvv, setCvv]         = useState('');
+  const [numero, setNumero] = useState('');
+  const [venc, setVenc] = useState('');
+  const [cvv, setCvv] = useState('');
   const [arsChecked, setArsChecked] = useState(false);
   const [usdChecked, setUsdChecked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
 
   const marca = detectMarca(numero);
+
+  const clearFieldError = (field) => {
+    if (errors[field]) setErrors((current) => ({ ...current, [field]: undefined }));
+    if (formError) setFormError('');
+  };
 
   const handleBack = () => {
     if (fromRegistration) navigation.navigate('RegistrationPayment');
@@ -76,32 +80,41 @@ export default function AddCreditCardScreen({ navigation, route }) {
     else navigation.navigate('AddCertifiedCheck', { fromRegistration });
   };
 
-  const handleSubmit = async () => {
-    if (!titular.trim()) {
-      Alert.alert('Campo requerido', 'Ingresá el nombre del titular.');
-      return;
-    }
+  const validate = () => {
+    const nextErrors = {};
     const numeroClean = numero.replace(/\s/g, '');
-    if (numeroClean.length < 13) {
-      Alert.alert('Campo requerido', 'El número de tarjeta es inválido.');
-      return;
-    }
     const vencParsed = parseExpiry(venc);
-    if (!vencParsed || vencParsed.mes < 1 || vencParsed.mes > 12) {
-      Alert.alert('Campo requerido', 'El vencimiento debe tener el formato MM/AA.');
-      return;
+
+    if (!titular.trim()) nextErrors.titular = 'Ingresa el nombre del titular.';
+    if (!numeroClean) nextErrors.numero = 'Ingresa el numero de tarjeta.';
+    else if (numeroClean.length < 13) nextErrors.numero = 'El numero de tarjeta es invalido.';
+    if (!venc.trim()) nextErrors.venc = 'Ingresa el vencimiento.';
+    else if (!vencParsed || vencParsed.mes < 1 || vencParsed.mes > 12) {
+      nextErrors.venc = 'El vencimiento debe tener el formato MM/AA.';
     }
-    if (!cvv || cvv.length < 3) {
-      Alert.alert('Campo requerido', 'Ingresá el código de seguridad (3 o 4 dígitos).');
-      return;
-    }
+    if (!cvv) nextErrors.cvv = 'Ingresa el codigo de seguridad.';
+    else if (cvv.length < 3) nextErrors.cvv = 'El codigo debe tener 3 o 4 digitos.';
     if (!arsChecked && !usdChecked) {
-      Alert.alert('Moneda requerida', 'Seleccioná al menos una moneda (ARS o USD).');
-      return;
+      nextErrors.moneda = 'Selecciona al menos una moneda (ARS o USD).';
     }
 
-    // ARS sola → esInternacional false. USD (sola o junto a ARS) → true.
-    const esInternacional = usdChecked;
+    setErrors(nextErrors);
+    return { valid: Object.keys(nextErrors).length === 0, numeroClean, vencParsed };
+  };
+
+  const finishSuccessfully = async () => {
+    if (fromRegistration) {
+      await clearRegistrationState();
+      navigation.getParent()?.navigate('Main');
+    } else {
+      navigation.navigate('PaymentMethods');
+    }
+  };
+
+  const handleSubmit = async () => {
+    setFormError('');
+    const { valid, numeroClean, vencParsed } = validate();
+    if (!valid) return;
 
     setSubmitting(true);
     try {
@@ -112,31 +125,19 @@ export default function AddCreditCardScreen({ navigation, route }) {
         vencimientoMes: vencParsed.mes,
         vencimientoAnio: vencParsed.anio,
         codigoSeguridad: cvv,
-        esInternacional,
+        esInternacional: usdChecked,
       });
-      Alert.alert('Tarjeta agregada', 'Tu tarjeta fue guardada correctamente.', [
-        {
-          text: 'OK',
-          onPress: async () => {
-            if (fromRegistration) {
-              await clearRegistrationState();
-              navigation.getParent()?.navigate('Main');
-            } else {
-              navigation.navigate('PaymentMethods');
-            }
-          },
-        },
-      ]);
+      await finishSuccessfully();
     } catch (err) {
       const status = err?.status;
       if (!status) {
-        Alert.alert('Sin conexión', 'No se pudo conectar con el servidor. Verificá que el backend esté corriendo.');
+        setFormError('No se pudo conectar con el servidor. Verifica que el backend este corriendo.');
       } else if (status === 400 || status === 422) {
-        Alert.alert('Datos inválidos', err?.message ?? 'Revisá los campos e intentá de nuevo.');
+        setFormError(err?.message ?? 'Revisa los campos e intenta de nuevo.');
       } else if (status === 409) {
-        Alert.alert('Ya existe', err?.message ?? 'Esta tarjeta ya está registrada.');
+        setFormError(err?.message ?? 'Esta tarjeta ya esta registrada.');
       } else {
-        Alert.alert('Error', err?.message ?? 'No se pudo guardar la tarjeta. Intentá de nuevo.');
+        setFormError(err?.message ?? 'No se pudo guardar la tarjeta. Intenta de nuevo.');
       }
     } finally {
       setSubmitting(false);
@@ -145,12 +146,11 @@ export default function AddCreditCardScreen({ navigation, route }) {
 
   const rawDigits = numero.replace(/\s/g, '');
   const cardNumDisplay = rawDigits.padEnd(16, '·').replace(/(.{4})/g, '$1 ').trim();
-  const cardName   = titular.trim().toUpperCase() || 'TU NOMBRE AQUÍ';
+  const cardName = titular.trim().toUpperCase() || 'TU NOMBRE AQUI';
   const cardExpiry = venc || 'MM/AA';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      {/* ── Header ─────────────────────────────────────────────────────── */}
       <BackHeader onBack={handleBack} />
 
       <KeyboardAvoidingView
@@ -164,7 +164,6 @@ export default function AddCreditCardScreen({ navigation, route }) {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* ── Tabs ─────────────────────────────────────────────────── */}
           <View style={styles.tabRow}>
             {TABS.map((tab, idx) => (
               <TouchableOpacity
@@ -173,14 +172,11 @@ export default function AddCreditCardScreen({ navigation, route }) {
                 onPress={() => handleTabPress(idx)}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.tabText, idx === ACTIVE_TAB && styles.tabTextActive]}>
-                  {tab}
-                </Text>
+                <Text style={[styles.tabText, idx === ACTIVE_TAB && styles.tabTextActive]}>{tab}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {/* ── Preview de tarjeta ───────────────────────────────────── */}
           <View style={styles.cardPreviewWrapper}>
             <LinearGradient
               colors={['#0FA3B1', '#81DC5A']}
@@ -212,27 +208,32 @@ export default function AddCreditCardScreen({ navigation, route }) {
             </LinearGradient>
           </View>
 
-          {/* ── Formulario ──────────────────────────────────────────── */}
           <View style={styles.form}>
-            <FormField label="Nombre del Titular">
+            <FormField label="Nombre del Titular" error={errors.titular}>
               <TextInput
-                style={styles.input}
-                placeholder="Ej. Juan Pérez"
+                style={[styles.input, errors.titular && styles.inputError]}
+                placeholder="Ej. Juan Perez"
                 placeholderTextColor={colors.textMuted}
                 value={titular}
-                onChangeText={setTitular}
+                onChangeText={(value) => {
+                  setTitular(value);
+                  clearFieldError('titular');
+                }}
                 autoCapitalize="words"
               />
             </FormField>
 
-            <FormField label="Número de Tarjeta">
-              <View style={styles.inputRow}>
+            <FormField label="Numero de Tarjeta" error={errors.numero}>
+              <View style={[styles.inputRow, errors.numero && styles.inputError]}>
                 <TextInput
                   style={[styles.input, styles.inputRowField]}
                   placeholder="0000 0000 0000 0000"
                   placeholderTextColor={colors.textMuted}
                   value={numero}
-                  onChangeText={(t) => setNumero(formatCardNumber(t))}
+                  onChangeText={(value) => {
+                    setNumero(formatCardNumber(value));
+                    clearFieldError('numero');
+                  }}
                   keyboardType="numeric"
                   maxLength={19}
                 />
@@ -242,26 +243,32 @@ export default function AddCreditCardScreen({ navigation, route }) {
 
             <View style={styles.twoCol}>
               <View style={styles.twoColItem}>
-                <FormField label="Vencimiento">
+                <FormField label="Vencimiento" error={errors.venc}>
                   <TextInput
-                    style={[styles.input, styles.inputCenter]}
+                    style={[styles.input, styles.inputCenter, errors.venc && styles.inputError]}
                     placeholder="MM/AA"
                     placeholderTextColor={colors.textMuted}
                     value={venc}
-                    onChangeText={(t) => setVenc(formatExpiry(t))}
+                    onChangeText={(value) => {
+                      setVenc(formatExpiry(value));
+                      clearFieldError('venc');
+                    }}
                     keyboardType="numeric"
                     maxLength={5}
                   />
                 </FormField>
               </View>
               <View style={styles.twoColItem}>
-                <FormField label="CVV">
+                <FormField label="CVV" error={errors.cvv}>
                   <TextInput
-                    style={[styles.input, styles.inputCenter]}
+                    style={[styles.input, styles.inputCenter, errors.cvv && styles.inputError]}
                     placeholder="•••"
                     placeholderTextColor={colors.textMuted}
                     value={cvv}
-                    onChangeText={(t) => setCvv(t.replace(/\D/g, '').slice(0, 4))}
+                    onChangeText={(value) => {
+                      setCvv(value.replace(/\D/g, '').slice(0, 4));
+                      clearFieldError('cvv');
+                    }}
                     keyboardType="numeric"
                     secureTextEntry
                     maxLength={4}
@@ -271,12 +278,14 @@ export default function AddCreditCardScreen({ navigation, route }) {
             </View>
           </View>
 
-          {/* ── Monedas ─────────────────────────────────────────────── */}
-          <FormField label="Seleccioná las monedas que correspondan">
+          <FormField label="Selecciona las monedas que correspondan" error={errors.moneda}>
             <View style={styles.checkboxGroup}>
               <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => setArsChecked((v) => !v)}
+                style={[styles.checkboxRow, errors.moneda && styles.choiceError]}
+                onPress={() => {
+                  setArsChecked((value) => !value);
+                  clearFieldError('moneda');
+                }}
                 activeOpacity={0.7}
               >
                 <MaterialIcons
@@ -287,8 +296,11 @@ export default function AddCreditCardScreen({ navigation, route }) {
                 <Text style={styles.checkboxLabel}>ARS</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.checkboxRow}
-                onPress={() => setUsdChecked((v) => !v)}
+                style={[styles.checkboxRow, errors.moneda && styles.choiceError]}
+                onPress={() => {
+                  setUsdChecked((value) => !value);
+                  clearFieldError('moneda');
+                }}
                 activeOpacity={0.7}
               >
                 <MaterialIcons
@@ -301,7 +313,8 @@ export default function AddCreditCardScreen({ navigation, route }) {
             </View>
           </FormField>
 
-          {/* ── CTA ─────────────────────────────────────────────────── */}
+          {!!formError && <Text style={styles.formError}>{formError}</Text>}
+
           <TouchableOpacity
             onPress={handleSubmit}
             activeOpacity={0.88}
@@ -317,7 +330,7 @@ export default function AddCreditCardScreen({ navigation, route }) {
               {submitting ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={styles.ctaBtnText}>Agregar Método</Text>
+                <Text style={styles.ctaBtnText}>Agregar Metodo</Text>
               )}
             </LinearGradient>
           </TouchableOpacity>
@@ -329,12 +342,12 @@ export default function AddCreditCardScreen({ navigation, route }) {
   );
 }
 
-// ─── FormField ────────────────────────────────────────────────────────────────
-function FormField({ label, children }) {
+function FormField({ label, error, children }) {
   return (
     <View style={fieldStyles.wrap}>
       <Text style={fieldStyles.label}>{label}</Text>
       {children}
+      {!!error && <Text style={fieldStyles.error}>{error}</Text>}
     </View>
   );
 }
@@ -350,20 +363,23 @@ const fieldStyles = StyleSheet.create({
     marginBottom: spacing.sm,
     marginLeft: 4,
   },
+  error: {
+    fontSize: typography.fontSizeXS,
+    color: colors.error,
+    marginTop: spacing.xs,
+    marginLeft: 4,
+  },
 });
 
-// ─── Estilos ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-
   scroll: {
     flexGrow: 1,
     paddingHorizontal: spacing.xxl,
     paddingTop: spacing.xxl,
     paddingBottom: spacing.xl,
   },
-
   tabRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -383,7 +399,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   tabTextActive: { fontWeight: typography.fontWeightBold, color: '#fff' },
-
   cardPreviewWrapper: {
     aspectRatio: 1.586,
     width: '100%',
@@ -399,35 +414,47 @@ const styles = StyleSheet.create({
   cardPreview: { flex: 1, padding: 24, justifyContent: 'space-between' },
   cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cardBrandBox: {
-    width: 56, height: 40,
+    width: 56,
+    height: 40,
     backgroundColor: 'rgba(255,255,255,0.2)',
     borderRadius: 8,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardCircle: { width: 24, height: 24, borderRadius: 12, position: 'absolute' },
   cardCircle1: { backgroundColor: 'rgba(255,255,255,0.45)', left: 8 },
   cardCircle2: { backgroundColor: 'rgba(255,255,255,0.22)', right: 8 },
   cardNumberSection: { gap: 4 },
   cardNumLabel: {
-    fontSize: 9, fontWeight: '500', letterSpacing: 2,
-    textTransform: 'uppercase', color: 'rgba(255,255,255,0.7)',
+    fontSize: 9,
+    fontWeight: '500',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.7)',
   },
   cardNumText: {
-    fontSize: 18, fontWeight: typography.fontWeightBold,
-    letterSpacing: 3, color: '#fff',
+    fontSize: 18,
+    fontWeight: typography.fontWeightBold,
+    letterSpacing: 3,
+    color: '#fff',
   },
   cardBottomRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   cardFieldLabel: {
-    fontSize: 9, fontWeight: '500', letterSpacing: 2,
-    textTransform: 'uppercase', color: 'rgba(255,255,255,0.7)', marginBottom: 2,
+    fontSize: 9,
+    fontWeight: '500',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.7)',
+    marginBottom: 2,
   },
   cardFieldValue: { fontSize: 13, fontWeight: '600', letterSpacing: 1, color: '#fff', maxWidth: 140 },
-
   form: { marginBottom: spacing.lg },
   input: {
     height: 56,
     paddingHorizontal: spacing.xl,
     borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     backgroundColor: colors.inputBg,
     fontSize: typography.fontSizeMD,
     fontWeight: typography.fontWeightMedium,
@@ -440,26 +467,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.inputBg,
     borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     paddingRight: spacing.xl,
   },
-  inputRowField: { flex: 1, backgroundColor: 'transparent', borderRadius: 0, paddingRight: spacing.sm },
+  inputError: {
+    borderColor: colors.error,
+    backgroundColor: colors.errorLight,
+  },
+  inputRowField: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    borderWidth: 0,
+    paddingRight: spacing.sm,
+  },
   inputRowIcon: { marginLeft: spacing.sm },
   twoCol: { flexDirection: 'row', gap: spacing.lg },
   twoColItem: { flex: 1 },
-
-  ctaWrapper: {
-    borderRadius: 12, overflow: 'hidden', marginTop: spacing.xxl,
-    shadowColor: '#0FA3B1', shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2, shadowRadius: 16, elevation: 6,
-  },
-  ctaBtn: { height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
-  ctaBtnText: {
-    color: '#fff', fontSize: typography.fontSizeMD,
-    fontWeight: typography.fontWeightExtraBold, letterSpacing: 0.5,
-  },
-  checkboxGroup: {
-    gap: spacing.sm,
-  },
+  checkboxGroup: { gap: spacing.sm },
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -467,11 +493,42 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     backgroundColor: colors.inputBg,
+  },
+  choiceError: {
+    borderColor: colors.error,
+    backgroundColor: colors.errorLight,
   },
   checkboxLabel: {
     fontSize: typography.fontSizeMD,
     fontWeight: typography.fontWeightMedium,
     color: colors.textPrimary,
+  },
+  formError: {
+    color: colors.error,
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightMedium,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+    textAlign: 'center',
+  },
+  ctaWrapper: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: spacing.xxl,
+    shadowColor: '#0FA3B1',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  ctaBtn: { height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  ctaBtnText: {
+    color: '#fff',
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightExtraBold,
+    letterSpacing: 0.5,
   },
 });

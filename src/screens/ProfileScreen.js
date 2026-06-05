@@ -35,7 +35,7 @@ const CAT_LABELS = {
 };
 
 export default function ProfileScreen({ navigation }) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
 
@@ -45,6 +45,14 @@ export default function ProfileScreen({ navigation }) {
       .catch(() => setProfile(null))
       .finally(() => setLoadingProfile(false));
   }, []);
+
+  const handleLogout = async () => {
+    await logout();
+    navigation.getParent()?.reset({
+      index: 0,
+      routes: [{ name: 'Login' }],
+    });
+  };
 
   const nombre    = profile?.nombre    ?? user?.nombre    ?? '—';
   const documento = profile?.documento ?? '—';
@@ -181,6 +189,15 @@ export default function ProfileScreen({ navigation }) {
               <MaterialIcons name="warning" size={20} color="#fff" style={styles.actionIcon} />
               <Text style={styles.actionBtnText}>Pagar multas</Text>
             </LinearGradient>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.logoutBtn}
+            onPress={handleLogout}
+            activeOpacity={0.88}
+          >
+            <MaterialIcons name="logout" size={20} color="#C62828" style={styles.actionIcon} />
+            <Text style={styles.logoutBtnText}>Cerrar sesión</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -368,6 +385,24 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   actionIcon: { marginRight: spacing.sm },
+  logoutBtn: {
+    height: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#C62828',
+    backgroundColor: '#fff',
+    marginTop: spacing.md,
+  },
+  logoutBtnText: {
+    color: '#C62828',
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightExtraBold,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
   actionBtnText: {
     color: '#fff',
     fontSize: typography.fontSizeSM,

@@ -3,14 +3,14 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors, radii, shadows, spacing, typography } from '../theme';
 
 const STATUS_COLORS = {
-  abierta: colors.statusAbierta,
-  programada: colors.statusProgramada,
+  en_vivo: colors.statusAbierta,
+  programada: colors.statusAbierta,
   cerrada: colors.statusCerrada,
 };
 
 const STATUS_LABELS = {
-  abierta: 'En vivo',
-  programada: 'Próxima',
+  en_vivo: 'En Vivo',
+  programada: 'Programada',
   cerrada: 'Finalizada',
 };
 
@@ -22,26 +22,35 @@ const CAT_COLORS = {
   platino: colors.catPlatino,
 };
 
+const getStatusKey = (auction) => {
+  const rawStatus = auction.estadoOnline || auction.estado || '';
+  const status = rawStatus.toString().trim().toLowerCase();
+  if (status === 'en_vivo') return 'en_vivo';
+  if (status === 'programada') return 'programada';
+  if (status === 'abierta') return 'en_vivo';
+  return status;
+};
+
 export default function AuctionCard({ auction, onPress }) {
-  const statusColor = STATUS_COLORS[auction.estado] || colors.statusCerrada;
-  const statusLabel = STATUS_LABELS[auction.estado] || auction.estado;
+  const statusKey = getStatusKey(auction);
+  const statusColor = STATUS_COLORS[statusKey] || colors.statusCerrada;
+  const statusLabel = STATUS_LABELS[statusKey] || auction.estadoOnline || auction.estado;
   const catColor = CAT_COLORS[auction.categoria] || colors.catComun;
+  const categoryLabel = auction.categoria
+    ? auction.categoria.charAt(0).toUpperCase() + auction.categoria.slice(1)
+    : 'Categoría';
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.88}>
-      {/* Header de color con estado */}
       <View style={[styles.cardHeader, { backgroundColor: statusColor + '18' }]}>
         <View style={[styles.badge, { backgroundColor: statusColor }]}>
           <Text style={styles.badgeText}>{statusLabel}</Text>
         </View>
         <View style={[styles.catBadge, { borderColor: catColor }]}>
-          <Text style={[styles.catText, { color: catColor }]}>
-            {auction.categoria?.charAt(0).toUpperCase() + auction.categoria?.slice(1)}
-          </Text>
+          <Text style={[styles.catText, { color: catColor }]}>{categoryLabel}</Text>
         </View>
       </View>
 
-      {/* Cuerpo */}
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={1}>
           Subasta #{auction.id}

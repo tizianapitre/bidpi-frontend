@@ -18,9 +18,18 @@ import { listAuctions } from '../services/auctionService';
 import { colors, spacing, typography } from '../theme';
 
 const TABS = [
-  { label: 'Próximas', value: 'programada' },
-  { label: 'En Vivo', value: 'abierta' },
+  { label: 'Próximas', value: 'PROGRAMADA' },
+  { label: 'En Vivo', value: 'EN_VIVO' },
 ];
+
+const getOnlineStatus = (auction) => {
+  const status = (auction.estadoOnline || auction.estado || '').toString().trim().toUpperCase();
+  if (status === 'ABIERTA') return 'EN_VIVO';
+  return status;
+};
+
+const filterByOnlineStatus = (items, status) =>
+  items.filter((auction) => getOnlineStatus(auction) === status);
 
 const MOCK_AUCTIONS = [
   {
@@ -28,6 +37,7 @@ const MOCK_AUCTIONS = [
     fecha: '2026-06-10',
     hora: '18:00:00',
     estado: 'abierta',
+    estadoOnline: 'EN_VIVO',
     categoria: 'oro',
     moneda: 'ARS',
     ubicacion: 'Salón Central, CABA',
@@ -37,7 +47,8 @@ const MOCK_AUCTIONS = [
     id: 2,
     fecha: '2026-06-15',
     hora: '20:00:00',
-    estado: 'programada',
+    estado: 'abierta',
+    estadoOnline: 'PROGRAMADA',
     categoria: 'platino',
     moneda: 'USD',
     ubicacion: 'Hotel Alvear, CABA',
@@ -47,7 +58,8 @@ const MOCK_AUCTIONS = [
     id: 3,
     fecha: '2026-06-20',
     hora: '19:00:00',
-    estado: 'programada',
+    estado: 'abierta',
+    estadoOnline: 'PROGRAMADA',
     categoria: 'especial',
     moneda: 'ARS',
     ubicacion: 'Palais de Glace, CABA',
@@ -58,6 +70,7 @@ const MOCK_AUCTIONS = [
     fecha: '2026-06-10',
     hora: '21:00:00',
     estado: 'abierta',
+    estadoOnline: 'EN_VIVO',
     categoria: 'plata',
     moneda: 'ARS',
     ubicacion: 'Centro de Arte, Córdoba',
@@ -67,19 +80,19 @@ const MOCK_AUCTIONS = [
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState('programada');
+  const [activeTab, setActiveTab] = useState('PROGRAMADA');
   const [auctions, setAuctions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
 
-  const fetchAuctions = useCallback(async (estado) => {
+  const fetchAuctions = useCallback(async (estadoOnline) => {
     try {
       setOfflineMode(false);
-      const data = await listAuctions({ estado });
-      setAuctions(data.content || data);
+      const data = await listAuctions({ size: 100 });
+      setAuctions(filterByOnlineStatus(data.content || data, estadoOnline));
     } catch {
-      setAuctions(MOCK_AUCTIONS.filter((a) => a.estado === estado));
+      setAuctions(filterByOnlineStatus(MOCK_AUCTIONS, estadoOnline));
       setOfflineMode(true);
     } finally {
       setLoading(false);
@@ -90,7 +103,7 @@ export default function HomeScreen({ navigation }) {
   useEffect(() => {
     setLoading(true);
     fetchAuctions(activeTab);
-  }, [activeTab]);
+  }, [activeTab, fetchAuctions]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -101,7 +114,6 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.headerIconBtn} activeOpacity={0.7}>
           <MaterialIcons name="notifications-none" size={22} color={colors.textMuted} />
@@ -112,13 +124,11 @@ export default function HomeScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      {/* Saludo */}
       <View style={styles.greeting}>
         <Text style={styles.greetingTitle}>Hola, {firstName}</Text>
         <Text style={styles.greetingSub}>Explorá las subastas disponibles</Text>
       </View>
 
-      {/* Tabs Próximas / En Vivo */}
       <View style={styles.tabRow}>
         {TABS.map((tab) => {
           const active = activeTab === tab.value;
@@ -146,15 +156,13 @@ export default function HomeScreen({ navigation }) {
         })}
       </View>
 
-      {/* Banner offline */}
       {offlineMode && (
         <View style={styles.offlineBanner}>
           <MaterialIcons name="wifi-off" size={14} color="#92400E" style={styles.offlineIcon} />
-          <Text style={styles.offlineText}>Sin conexión — mostrando datos de ejemplo</Text>
+          <Text style={styles.offlineText}>Sin conexión - mostrando datos de ejemplo</Text>
         </View>
       )}
 
-      {/* Lista */}
       {loading ? (
         <ActivityIndicator style={styles.loader} size="large" color={colors.primaryContainer} />
       ) : auctions.length === 0 ? (
@@ -184,7 +192,6 @@ export default function HomeScreen({ navigation }) {
         />
       )}
 
-      {/* Barra de navegación inferior */}
       <BottomNavBar navigation={navigation} activeTab="home" />
     </SafeAreaView>
   );
@@ -195,8 +202,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-
-  // Header
   header: {
     height: 64,
     flexDirection: 'row',
@@ -221,8 +226,6 @@ const styles = StyleSheet.create({
     color: colors.primaryContainer,
     letterSpacing: -0.5,
   },
-
-  // Saludo
   greeting: {
     paddingHorizontal: spacing.xxl,
     paddingTop: spacing.xl,
@@ -241,8 +244,6 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeightMedium,
     marginTop: 2,
   },
-
-  // Tabs
   tabRow: {
     flexDirection: 'row',
     paddingHorizontal: spacing.xxl,
@@ -259,11 +260,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1.5,
   },
-  tabBtnActive: {},
+  tabBtnActive: {
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+  },
   tabBtnInactive: {
     backgroundColor: colors.inputBg,
-    borderWidth: 1.5,
     borderColor: colors.border,
   },
   tabGradient: {
@@ -282,8 +286,6 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeightBold,
     color: colors.textSecondary,
   },
-
-  // Offline
   offlineBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -298,8 +300,6 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSizeXS,
     color: '#92400E',
   },
-
-  // Loader / empty
   loader: { marginTop: spacing.huge },
   empty: {
     flex: 1,
@@ -312,11 +312,8 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: typography.fontWeightMedium,
   },
-
-  // Lista
   list: {
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
   },
-
 });

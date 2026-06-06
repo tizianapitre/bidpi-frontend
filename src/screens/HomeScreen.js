@@ -163,34 +163,38 @@ export default function HomeScreen({ navigation }) {
         </View>
       )}
 
-      {loading ? (
-        <ActivityIndicator style={styles.loader} size="large" color={colors.primaryContainer} />
-      ) : auctions.length === 0 ? (
-        <View style={styles.empty}>
-          <MaterialIcons name="gavel" size={48} color={colors.border} />
-          <Text style={styles.emptyText}>No hay subastas en este momento</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={auctions}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
-            <AuctionCard
-              auction={item}
-              onPress={() => navigation.navigate('AuctionDetail', { auctionId: item.id, auction: item })}
-            />
-          )}
-          contentContainerStyle={styles.list}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.primaryContainer}
-            />
-          }
-          showsVerticalScrollIndicator={false}
-        />
-      )}
+      <View style={styles.contentArea}>
+        {loading ? (
+          <View style={styles.loadingState}>
+            <ActivityIndicator size="large" color={colors.primaryContainer} />
+          </View>
+        ) : auctions.length === 0 ? (
+          <View style={styles.empty}>
+            <MaterialIcons name="gavel" size={48} color={colors.border} />
+            <Text style={styles.emptyText}>No hay subastas en este momento</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={auctions}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={({ item }) => (
+              <AuctionCard
+                auction={item}
+                onPress={() => navigation.navigate('AuctionDetail', { auctionId: item.id, auction: item })}
+              />
+            )}
+            contentContainerStyle={styles.list}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={colors.primaryContainer}
+              />
+            }
+            showsVerticalScrollIndicator={false}
+          />
+        )}
+      </View>
 
       <BottomNavBar navigation={navigation} activeTab="home" />
     </SafeAreaView>
@@ -300,7 +304,14 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSizeXS,
     color: '#92400E',
   },
-  loader: { marginTop: spacing.huge },
+  contentArea: {
+    flex: 1,
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   empty: {
     flex: 1,
     alignItems: 'center',

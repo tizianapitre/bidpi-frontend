@@ -25,10 +25,18 @@ const CAT_CONFIG = {
   platino:  { bg: '#5948CE', text: '#fff',    label: 'Platino' },
 };
 
-const STATUS_LABELS = {
-  abierta:   'En Vivo',
-  programada: 'Próxima',
-  cerrada:   'Finalizada',
+const ONLINE_STATUS_LABELS = {
+  en_vivo: 'En Vivo',
+  programada: 'Programada',
+  cerrada: 'Finalizada',
+};
+
+const getOnlineStatusKey = (auction) => {
+  const status = (auction?.estadoOnline || auction?.estado || '').toString().trim().toLowerCase();
+  if (status === 'en_vivo' || status === 'abierta') return 'en_vivo';
+  if (status === 'programada') return 'programada';
+  if (status === 'cerrada') return 'cerrada';
+  return status;
 };
 
 const MOCK_ITEMS = [
@@ -100,6 +108,14 @@ export default function AuctionDetailScreen({ navigation, route }) {
     Alert.alert('Próximamente', 'El registro en subastas estará disponible en la próxima versión.');
   };
 
+  const handlePrimaryAction = () => {
+    if (getOnlineStatusKey(auction) === 'en_vivo') {
+      navigation.navigate('CurrentItem', { auctionId, auction });
+      return;
+    }
+    handleRegister();
+  };
+
   if (loading) {
     return (
       <View style={styles.centered}>
@@ -109,8 +125,10 @@ export default function AuctionDetailScreen({ navigation, route }) {
   }
 
   const cat = auction?.categoria ? CAT_CONFIG[auction.categoria] ?? CAT_CONFIG.comun : null;
-  const statusLabel = auction ? STATUS_LABELS[auction.estado] ?? auction.estado : null;
-  const isLive = auction?.estado === 'abierta';
+  const statusKey = getOnlineStatusKey(auction);
+  const statusLabel = auction ? ONLINE_STATUS_LABELS[statusKey] ?? auction.estadoOnline ?? auction.estado : null;
+  const isLive = statusKey === 'en_vivo';
+  const primaryButtonLabel = isLive ? 'Ver Subasta' : 'Registrarse en la Subasta';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -165,7 +183,7 @@ export default function AuctionDetailScreen({ navigation, route }) {
 
         {/* Botón registrarse */}
         <TouchableOpacity
-          onPress={handleRegister}
+          onPress={handlePrimaryAction}
           activeOpacity={0.88}
           style={styles.registerWrapper}
         >
@@ -176,7 +194,7 @@ export default function AuctionDetailScreen({ navigation, route }) {
             style={styles.registerBtn}
           >
             <MaterialIcons name="gavel" size={20} color="#fff" style={{ marginRight: spacing.sm }} />
-            <Text style={styles.registerBtnText}>Registrarse en la Subasta</Text>
+            <Text style={styles.registerBtnText}>{primaryButtonLabel}</Text>
           </LinearGradient>
         </TouchableOpacity>
 

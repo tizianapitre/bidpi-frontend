@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import {
   getPendingClienteId,
@@ -80,16 +80,17 @@ export default function SplashScreen({ navigation }) {
       <View style={styles.decorRight} />
 
       <View style={styles.content}>
-        <Text style={styles.logo}>bidpi</Text>
+        <Image
+          source={require('../assets/bidpi_logo_splash_clean.png')}
+          style={styles.logo}
+          resizeMode="contain"
+        />
 
         <View style={styles.loadingArea}>
           <Animated.View style={[styles.ring, { transform: [{ rotate: spin }] }]} />
 
           <View style={styles.metadata}>
             <Text style={styles.syncText}>Sincronizando Subastas</Text>
-            <View style={styles.bar}>
-              <View style={styles.barFill} />
-            </View>
           </View>
         </View>
       </View>
@@ -126,10 +127,8 @@ const styles = StyleSheet.create({
     gap: 48,
   },
   logo: {
-    fontSize: 96,
-    fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: -2,
+    width: 320,
+    height: 248,
   },
   loadingArea: {
     alignItems: 'center',
@@ -154,17 +153,5 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     letterSpacing: 2,
     textTransform: 'uppercase',
-  },
-  bar: {
-    width: 32,
-    height: 2,
-    borderRadius: 9999,
-    backgroundColor: 'rgba(255,255,255,0.30)',
-    overflow: 'hidden',
-  },
-  barFill: {
-    width: '50%',
-    height: '100%',
-    backgroundColor: '#ffffff',
   },
 });

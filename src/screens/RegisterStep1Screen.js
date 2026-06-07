@@ -132,7 +132,7 @@ export default function RegisterStep1Screen({ navigation }) {
     if (!email.trim()) e.email = 'Ingresá tu email';
     else if (!/\S+@\S+\.\S+/.test(email)) e.email = 'Email inválido';
     if (!documento.trim()) e.documento = 'Ingresá tu documento';
-    if (!numeroPais.trim()) e.numeroPais = 'Seleccioná tu país de residencia';
+    if (!numeroPais.trim()) e.numeroPais = 'Seleccioná tu país de origen';
     else if (isNaN(Number(numeroPais))) e.numeroPais = 'Debe ser un número';
     if (!direccion.trim()) e.direccion = 'Ingresá tu dirección';
     if (!fotoFrente) e.fotoFrente = 'Adjuntá el frente del DNI';
@@ -283,7 +283,7 @@ export default function RegisterStep1Screen({ navigation }) {
 
           {/* País de residencia */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.fieldLabel}>País de Residencia</Text>
+            <Text style={styles.fieldLabel}>País de Origen</Text>
             <TouchableOpacity
               style={[styles.inputWrapper, styles.selectWrapper, errors.numeroPais && styles.inputError]}
               onPress={() => setCountryPickerVisible(true)}

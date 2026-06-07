@@ -58,8 +58,11 @@ export default function AppConfirmDialog({
       animationType="fade"
       onRequestClose={handleCancel ?? (() => {})}
     >
-      <Pressable style={styles.overlay} onPress={handleCancel}>
-        <View style={styles.dialog} onStartShouldSetResponder={() => true}>
+      <View style={styles.overlay}>
+        {!!handleCancel && (
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleCancel} />
+        )}
+        <View style={styles.dialog}>
           <View style={[styles.iconCircle, { backgroundColor: toneStyles.iconBg }]}>
             <MaterialIcons
               name={iconName ?? toneStyles.icon}
@@ -99,7 +102,7 @@ export default function AppConfirmDialog({
             </TouchableOpacity>
           </View>
         </View>
-      </Pressable>
+      </View>
     </Modal>
   );
 }
@@ -108,10 +111,12 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'center',
+    alignItems: 'center',
     paddingHorizontal: spacing.xxl,
     backgroundColor: 'rgba(25,28,29,0.42)',
   },
   dialog: {
+    alignSelf: 'stretch',
     alignItems: 'center',
     backgroundColor: colors.white,
     borderRadius: radii.xl,

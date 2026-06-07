@@ -56,16 +56,24 @@ export default function PaymentMethodsScreen({ navigation }) {
 
   const confirmDelete = async () => {
     if (!methodToDelete) return;
+    const id = methodToDelete.id;
 
-    setDeleting(methodToDelete.id);
+    setDeleting(id);
+    let failed = false;
     try {
-      await deletePaymentMethod(methodToDelete.id);
-      setMethods((prev) => prev.filter((m) => m.id !== methodToDelete.id));
-      setMethodToDelete(null);
+      await deletePaymentMethod(id);
+      setMethods((prev) => prev.filter((m) => m.id !== id));
     } catch {
-      Alert.alert('Error', 'No se pudo eliminar el método. Intentá de nuevo.');
+      failed = true;
     } finally {
       setDeleting(null);
+      setMethodToDelete(null);
+    }
+
+    if (failed) {
+      setTimeout(() => {
+        Alert.alert('Error', 'No se pudo eliminar el método de pago. Intentá de nuevo.');
+      }, 400);
     }
   };
 

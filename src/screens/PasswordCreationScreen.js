@@ -22,7 +22,8 @@
 // ── QUÉ HACE handleSubmit ────────────────────────────────────────────────────
 // a) Lee email de AsyncStorage (@bidpi_pending_email)
 // b) Llama POST /api/auth/register-step2 con { email, codigo, password }
-//    El 'codigo' es el que el usuario ingresó en VerificationCodeScreen.
+//    El 'codigo' llega validado desde VerificationCodeScreen (ya fue aceptado
+//    por POST /api/auth/validate-code antes de navegar a esta pantalla).
 // c) Hace login automático: POST /api/auth/login → guarda el JWT en AuthContext
 // d) Limpia el estado temporal de registro
 // e) Navega a RegistrationPayment

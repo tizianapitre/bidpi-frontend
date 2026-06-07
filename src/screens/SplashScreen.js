@@ -4,6 +4,7 @@ import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import {
   getPendingClienteId,
+  getPendingCode,
   getPendingEmail,
   getRegistrationStep,
 } from '../utils/storage';
@@ -48,9 +49,10 @@ export default function SplashScreen({ navigation }) {
         navigation.replace('Login', { screen: 'VerificationCode' });
       } else if (step === 'create_password') {
         const clienteId = await getPendingClienteId();
+        const codigo = await getPendingCode();
         navigation.replace('Login', {
           screen: 'PasswordCreation',
-          params: { clienteId },
+          params: { clienteId, codigo },
         });
       } else if (step === 'payment_methods') {
         navigation.replace('Login', { screen: 'RegistrationPayment' });

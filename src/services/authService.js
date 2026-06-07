@@ -37,6 +37,15 @@ export const checkRegistrationStatus = async (email) => {
   return response.data;
 };
 
+// POST /api/auth/validate-code
+// Body: { email, codigo }
+// Valida el código de 6 dígitos antes de crear la contraseña.
+// Devuelve 200 si es válido, 400 si es incorrecto, 409 si ya fue usado o se agotaron los intentos.
+export const validateCode = async (email, codigo) => {
+  const response = await api.post('/api/auth/validate-code', { email, codigo });
+  return response.data; // { message }
+};
+
 // POST /api/auth/register-step2
 // Body: { email, codigo, password }
 // El 'codigo' es el código de 6 dígitos enviado por email al usuario cuando admin aprueba.

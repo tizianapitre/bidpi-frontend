@@ -2,6 +2,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,19 +13,14 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { validateCode } from '../services/authService';
 import { colors, spacing, typography } from '../theme';
-import { saveRegistrationStep } from '../utils/storage';
-
-// El código de 6 dígitos es generado por el backend y enviado al email del usuario
-// cuando el admin aprueba la solicitud. No hay un endpoint público para validarlo
-// por separado: la validación ocurre dentro de POST /api/auth/register-step2
-// junto con la creación de contraseña.
-// Esta pantalla solo verifica el formato (6 dígitos numéricos) y pasa el código
-// a PasswordCreationScreen.
+import { getPendingEmail, savePendingCode, saveRegistrationStep } from '../utils/storage';
 
 export default function VerificationCodeScreen({ navigation }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const inputRef = useRef(null);
 
   const handleContinue = async () => {
@@ -33,10 +29,23 @@ export default function VerificationCodeScreen({ navigation }) {
       return;
     }
     setError('');
-    await saveRegistrationStep('create_password');
-    // Pasamos el código a PasswordCreationScreen. La validación real contra
-    // el backend ocurre en register-step2 junto con la contraseña.
-    navigation.navigate('PasswordCreation', { codigo: code });
+    setLoading(true);
+    try {
+      const email = await getPendingEmail();
+      await validateCode(email, code);
+      await savePendingCode(code);
+      await saveRegistrationStep('create_password');
+      navigation.navigate('PasswordCreation', { codigo: code });
+    } catch (err) {
+      const status = err?.status ?? err?.response?.status;
+      if (status === 409) {
+        setError(err?.message ?? 'El código ya fue utilizado o superaste los intentos máximos.');
+      } else {
+        setError('El código es incorrecto. Revisá el mail y volvé a intentarlo.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -126,7 +135,8 @@ export default function VerificationCodeScreen({ navigation }) {
           <TouchableOpacity
             onPress={handleContinue}
             activeOpacity={0.88}
-            style={styles.ctaWrapper}
+            disabled={loading}
+            style={[styles.ctaWrapper, loading && { opacity: 0.7 }]}
           >
             <LinearGradient
               colors={['#0FA3B1', '#81DC5A']}
@@ -134,8 +144,14 @@ export default function VerificationCodeScreen({ navigation }) {
               end={{ x: 1, y: 1 }}
               style={styles.ctaBtn}
             >
-              <Text style={styles.ctaBtnText}>Continuar</Text>
-              <MaterialIcons name="arrow-forward" size={20} color="#fff" style={{ marginLeft: spacing.sm }} />
+              {loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Text style={styles.ctaBtnText}>Continuar</Text>
+                  <MaterialIcons name="arrow-forward" size={20} color="#fff" style={{ marginLeft: spacing.sm }} />
+                </>
+              )}
             </LinearGradient>
           </TouchableOpacity>
         </ScrollView>

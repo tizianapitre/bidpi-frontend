@@ -4,6 +4,7 @@ const TOKEN_KEY              = '@bidpi_token';
 const USER_KEY               = '@bidpi_user';
 const PENDING_EMAIL_KEY      = '@bidpi_pending_email';
 const PENDING_CLIENTEID_KEY  = '@bidpi_pending_clienteid';
+const PENDING_CODE_KEY       = '@bidpi_pending_code';
 const REGISTRATION_STEP_KEY  = '@bidpi_registration_step';
 
 // ─── Sesión autenticada ───────────────────────────────────────────────────────
@@ -36,9 +37,13 @@ export const getPendingClienteId  = async () => {
 };
 export const removePendingClienteId = () => AsyncStorage.removeItem(PENDING_CLIENTEID_KEY);
 
+export const savePendingCode   = (code) => AsyncStorage.setItem(PENDING_CODE_KEY, code);
+export const getPendingCode    = ()     => AsyncStorage.getItem(PENDING_CODE_KEY);
+export const removePendingCode = ()     => AsyncStorage.removeItem(PENDING_CODE_KEY);
+
 export const saveRegistrationStep   = (step) => AsyncStorage.setItem(REGISTRATION_STEP_KEY, step);
 export const getRegistrationStep    = ()     => AsyncStorage.getItem(REGISTRATION_STEP_KEY);
 export const removeRegistrationStep = ()     => AsyncStorage.removeItem(REGISTRATION_STEP_KEY);
 
 export const clearRegistrationState = () =>
-  AsyncStorage.multiRemove([PENDING_EMAIL_KEY, PENDING_CLIENTEID_KEY, REGISTRATION_STEP_KEY]);
+  AsyncStorage.multiRemove([PENDING_EMAIL_KEY, PENDING_CLIENTEID_KEY, PENDING_CODE_KEY, REGISTRATION_STEP_KEY]);

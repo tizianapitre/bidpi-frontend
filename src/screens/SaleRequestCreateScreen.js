@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AppConfirmDialog from '../components/AppConfirmDialog';
 import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { createSaleRequest } from '../services/saleRequestService';
@@ -41,6 +42,7 @@ export default function SaleRequestCreateScreen({ navigation }) {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [pickerTarget, setPickerTarget] = useState(null);
+  const [createdRequestId, setCreatedRequestId] = useState(null);
   const photoSlotSize = Math.floor((width - spacing.xxl * 2 - spacing.md * 2) / 3);
 
   const progress = useMemo(() => {
@@ -82,7 +84,7 @@ export default function SaleRequestCreateScreen({ navigation }) {
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: 'images',
         allowsEditing: false,
-        quality: 0.85,
+        quality: 0.45,
       });
       handlePickerResult(result, target);
     } catch {
@@ -106,7 +108,7 @@ export default function SaleRequestCreateScreen({ navigation }) {
         mediaTypes: 'images',
         allowsMultipleSelection: target === 'fotos',
         selectionLimit: target === 'fotos' ? Math.max(MAX_PHOTOS - fotos.length, 1) : 1,
-        quality: 0.85,
+        quality: 0.45,
       });
       handlePickerResult(result, target);
     } catch {
@@ -157,9 +159,7 @@ export default function SaleRequestCreateScreen({ navigation }) {
         fotos,
         acreditacionOrigen,
       });
-      Alert.alert('Solicitud enviada', 'Tu articulo quedo pendiente de revision.', [
-        { text: 'Ver solicitud', onPress: () => navigation.replace('SaleRequests', { highlightId: result.id }) },
-      ]);
+      setCreatedRequestId(result.id);
     } catch (err) {
       Alert.alert('No se pudo enviar', err?.message || 'Revisa los datos e intenta de nuevo.');
     } finally {
@@ -408,6 +408,16 @@ export default function SaleRequestCreateScreen({ navigation }) {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <AppConfirmDialog
+        visible={!!createdRequestId}
+        tone="success"
+        title="Solicitud enviada"
+        message="Tu articulo quedo pendiente de revision."
+        confirmLabel="Ver solicitud"
+        showCancel={false}
+        onConfirm={() => navigation.replace('SaleRequests', { highlightId: createdRequestId })}
+      />
 
       <BottomNavBar navigation={navigation} activeTab="perfil" />
     </SafeAreaView>

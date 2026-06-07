@@ -4,7 +4,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AppConfirmDialog from '../components/AppConfirmDialog';
 import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { createCertifiedCheck } from '../services/paymentMethodService';
@@ -28,6 +32,8 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [pickerTarget, setPickerTarget] = useState(null);
+  const [successVisible, setSuccessVisible] = useState(false);
 
   const clearImageError = () => {
     if (errors.image) setErrors((current) => ({ ...current, image: undefined }));
@@ -45,34 +51,79 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
     else navigation.navigate('AddBankAccount', { fromRegistration });
   };
 
-  const pickImage = async () => {
+  const openPickerOptions = (target) => setPickerTarget(target);
+  const closePickerOptions = () => setPickerTarget(null);
+
+  const chooseCamera = () => {
+    const target = pickerTarget;
+    closePickerOptions();
+    if (target) pickFromCamera(target);
+  };
+
+  const chooseLibrary = () => {
+    const target = pickerTarget;
+    closePickerOptions();
+    if (target) pickFromLibrary(target);
+  };
+
+  const setPickedImage = (target, asset) => {
+    if (target === 'cheque') {
+      setImage(asset);
+      clearImageError();
+    }
+  };
+
+  const pickFromCamera = async (target) => {
+    try {
+      const { status, canAskAgain } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Camara no disponible',
+          canAskAgain
+            ? 'Habilita el permiso de camara para tomar la foto del cheque.'
+            : 'El permiso de camara esta bloqueado. Habilitalo desde la configuracion del telefono.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: 'images',
+        allowsEditing: true,
+        quality: 0.55,
+      });
+
+      if (!result.canceled && result.assets?.length > 0) {
+        setPickedImage(target, result.assets[0]);
+      }
+    } catch {
+      Alert.alert('Camara no disponible', 'No se pudo abrir la camara en este dispositivo.');
+    }
+  };
+
+  const pickFromLibrary = async (target) => {
     try {
       const { status, canAskAgain } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        setErrors((current) => ({
-          ...current,
-          image: canAskAgain
+        Alert.alert(
+          'Galeria no disponible',
+          canAskAgain
             ? 'Habilita el acceso a la galeria para seleccionar la imagen del cheque.'
-            : 'El permiso de galeria esta bloqueado. Habilitalo desde la configuracion del telefono.',
-        }));
+            : 'El permiso de galeria esta bloqueado. Habilitalo desde la configuracion del telefono.'
+        );
         return;
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: 'images',
         allowsEditing: true,
-        quality: 0.85,
+        quality: 0.55,
       });
 
       if (!result.canceled && result.assets?.length > 0) {
-        setImage(result.assets[0]);
-        clearImageError();
+        setPickedImage(target, result.assets[0]);
       }
     } catch {
-      setErrors((current) => ({
-        ...current,
-        image: 'No se pudo abrir la galeria en este dispositivo.',
-      }));
+      Alert.alert('Galeria no disponible', 'No se pudo abrir la galeria en este dispositivo.');
     }
   };
 
@@ -99,7 +150,7 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
     setSubmitting(true);
     try {
       await createCertifiedCheck({ chequeImagen: image });
-      await finishSuccessfully();
+      setSuccessVisible(true);
     } catch (err) {
       const status = err?.status;
       if (!status) {
@@ -150,7 +201,7 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
               image && styles.uploadAreaFilled,
               errors.image && styles.uploadAreaError,
             ]}
-            onPress={pickImage}
+            onPress={() => openPickerOptions('cheque')}
             activeOpacity={0.8}
           >
             {image ? (
@@ -160,7 +211,10 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
                 <View style={styles.uploadIconCircle}>
                   <MaterialIcons name="photo-camera" size={32} color={colors.primaryContainer} />
                 </View>
-                <Text style={styles.uploadEmptyText}>Subir copia del cheque</Text>
+                <View style={styles.uploadEmptyCopy}>
+                  <Text style={styles.uploadEmptyText}>Agregar foto del cheque</Text>
+                  <Text style={styles.uploadEmptyHint}>Saca una foto o elegi una de tu galeria</Text>
+                </View>
               </View>
             )}
           </TouchableOpacity>
@@ -168,7 +222,11 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
           {!!errors.image && <Text style={styles.fieldError}>{errors.image}</Text>}
 
           {image && (
-            <TouchableOpacity style={styles.changeBtn} onPress={pickImage} activeOpacity={0.7}>
+            <TouchableOpacity
+              style={styles.changeBtn}
+              onPress={() => openPickerOptions('cheque')}
+              activeOpacity={0.7}
+            >
               <MaterialIcons name="edit" size={15} color={colors.primaryContainer} />
               <Text style={styles.changeBtnText}>Cambiar imagen</Text>
             </TouchableOpacity>
@@ -205,7 +263,53 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
         </TouchableOpacity>
       </ScrollView>
 
+      <Modal
+        visible={!!pickerTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={closePickerOptions}
+      >
+        <Pressable style={styles.modalOverlay} onPress={closePickerOptions}>
+          <Pressable style={styles.sourceSheet}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>Agregar foto</Text>
+            <Text style={styles.sheetText}>Saca una foto ahora o elegi una imagen de tu galeria.</Text>
+
+            <TouchableOpacity style={styles.sourceOption} onPress={chooseCamera} activeOpacity={0.8}>
+              <View style={styles.sourceIcon}>
+                <MaterialIcons name="photo-camera" size={22} color={colors.primaryContainer} />
+              </View>
+              <View style={styles.sourceTextBlock}>
+                <Text style={styles.sourceTitle}>Usar camara</Text>
+                <Text style={styles.sourceSubtitle}>Tomar una foto del cheque</Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.sourceOption} onPress={chooseLibrary} activeOpacity={0.8}>
+              <View style={styles.sourceIcon}>
+                <MaterialIcons name="photo-library" size={22} color={colors.primaryContainer} />
+              </View>
+              <View style={styles.sourceTextBlock}>
+                <Text style={styles.sourceTitle}>Elegir de galeria</Text>
+                <Text style={styles.sourceSubtitle}>Subir imagenes del celular</Text>
+              </View>
+              <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} />
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {!fromRegistration && <BottomNavBar navigation={navigation} activeTab="perfil" />}
+      <AppConfirmDialog
+        visible={successVisible}
+        tone="success"
+        title="Metodo agregado"
+        message="Tu cheque certificado fue enviado para validacion."
+        confirmLabel="Aceptar"
+        showCancel={false}
+        onConfirm={finishSuccessfully}
+      />
     </SafeAreaView>
   );
 }
@@ -295,6 +399,19 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSizeMD,
     fontWeight: typography.fontWeightBold,
     color: colors.primaryContainer,
+    textAlign: 'center',
+  },
+  uploadEmptyCopy: {
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.lg,
+  },
+  uploadEmptyHint: {
+    fontSize: typography.fontSizeXS,
+    fontWeight: typography.fontWeightMedium,
+    color: colors.textMuted,
+    textAlign: 'center',
+    lineHeight: 18,
   },
   uploadImage: {
     width: '100%',
@@ -356,5 +473,68 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSizeMD,
     fontWeight: typography.fontWeightExtraBold,
     letterSpacing: 0.5,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(25,28,29,0.35)',
+  },
+  sourceSheet: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: spacing.xxl,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxxl,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 42,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: '#D6DEE0',
+    marginBottom: spacing.xl,
+  },
+  sheetTitle: {
+    color: colors.textPrimary,
+    fontSize: typography.fontSizeXL,
+    fontWeight: typography.fontWeightExtraBold,
+    marginBottom: spacing.xs,
+  },
+  sheetText: {
+    color: colors.textMuted,
+    fontSize: typography.fontSizeSM,
+    lineHeight: 20,
+    marginBottom: spacing.xl,
+  },
+  sourceOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 68,
+    borderRadius: 16,
+    backgroundColor: colors.inputBg,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    gap: spacing.md,
+  },
+  sourceIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(15,163,177,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sourceTextBlock: { flex: 1 },
+  sourceTitle: {
+    color: colors.textPrimary,
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightExtraBold,
+    marginBottom: 2,
+  },
+  sourceSubtitle: {
+    color: colors.textMuted,
+    fontSize: typography.fontSizeXS,
+    fontWeight: typography.fontWeightMedium,
   },
 });

@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AppConfirmDialog from '../components/AppConfirmDialog';
 import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { createBankAccount } from '../services/paymentMethodService';
@@ -33,6 +34,7 @@ export default function AddBankAccountScreen({ navigation, route }) {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [successVisible, setSuccessVisible] = useState(false);
 
   const clearFieldError = (field) => {
     if (errors[field]) setErrors((current) => ({ ...current, [field]: undefined }));
@@ -91,7 +93,7 @@ export default function AddBankAccountScreen({ navigation, route }) {
         banco: banco.trim(),
         moneda: arsChecked ? 'ARS' : 'USD',
       });
-      await finishSuccessfully();
+      setSuccessVisible(true);
     } catch (err) {
       const status = err?.status;
       if (!status) {
@@ -264,6 +266,15 @@ export default function AddBankAccountScreen({ navigation, route }) {
       </KeyboardAvoidingView>
 
       {!fromRegistration && <BottomNavBar navigation={navigation} activeTab="perfil" />}
+      <AppConfirmDialog
+        visible={successVisible}
+        tone="success"
+        title="Metodo agregado"
+        message="Tu cuenta bancaria fue vinculada correctamente."
+        confirmLabel="Aceptar"
+        showCancel={false}
+        onConfirm={finishSuccessfully}
+      />
     </SafeAreaView>
   );
 }

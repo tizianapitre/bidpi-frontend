@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AppConfirmDialog from '../components/AppConfirmDialog';
 import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { deletePaymentMethod, getPaymentMethods } from '../services/paymentMethodService';
@@ -28,6 +29,7 @@ export default function PaymentMethodsScreen({ navigation }) {
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [methodToDelete, setMethodToDelete] = useState(null);
 
   const fetchMethods = useCallback(async () => {
     setLoading(true);
@@ -45,28 +47,26 @@ export default function PaymentMethodsScreen({ navigation }) {
   useFocusEffect(useCallback(() => { fetchMethods(); }, [fetchMethods]));
 
   const handleDelete = (method) => {
-    Alert.alert(
-      'Eliminar método',
-      `¿Eliminar "${method.descripcion}"?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar',
-          style: 'destructive',
-          onPress: async () => {
-            setDeleting(method.id);
-            try {
-              await deletePaymentMethod(method.id);
-              setMethods((prev) => prev.filter((m) => m.id !== method.id));
-            } catch {
-              Alert.alert('Error', 'No se pudo eliminar el método. Intentá de nuevo.');
-            } finally {
-              setDeleting(null);
-            }
-          },
-        },
-      ]
-    );
+    setMethodToDelete(method);
+  };
+
+  const closeDeleteDialog = () => {
+    if (!deleting) setMethodToDelete(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!methodToDelete) return;
+
+    setDeleting(methodToDelete.id);
+    try {
+      await deletePaymentMethod(methodToDelete.id);
+      setMethods((prev) => prev.filter((m) => m.id !== methodToDelete.id));
+      setMethodToDelete(null);
+    } catch {
+      Alert.alert('Error', 'No se pudo eliminar el método. Intentá de nuevo.');
+    } finally {
+      setDeleting(null);
+    }
   };
 
   const handleAdd = () => {
@@ -160,6 +160,22 @@ export default function PaymentMethodsScreen({ navigation }) {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <AppConfirmDialog
+        visible={!!methodToDelete}
+        tone="danger"
+        title="Eliminar metodo"
+        message={
+          methodToDelete
+            ? `Estas por eliminar "${methodToDelete.descripcion}". Esta accion no se puede deshacer.`
+            : ''
+        }
+        cancelLabel="Cancelar"
+        confirmLabel="Eliminar"
+        loading={!!deleting}
+        onCancel={closeDeleteDialog}
+        onConfirm={confirmDelete}
+      />
 
       <BottomNavBar navigation={navigation} activeTab="perfil" />
     </SafeAreaView>

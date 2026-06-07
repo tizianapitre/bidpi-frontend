@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AppConfirmDialog from '../components/AppConfirmDialog';
 import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { createCreditCard } from '../services/paymentMethodService';
@@ -61,6 +62,7 @@ export default function AddCreditCardScreen({ navigation, route }) {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [successVisible, setSuccessVisible] = useState(false);
 
   const marca = detectMarca(numero);
 
@@ -127,7 +129,7 @@ export default function AddCreditCardScreen({ navigation, route }) {
         codigoSeguridad: cvv,
         esInternacional: usdChecked,
       });
-      await finishSuccessfully();
+      setSuccessVisible(true);
     } catch (err) {
       const status = err?.status;
       if (!status) {
@@ -338,6 +340,15 @@ export default function AddCreditCardScreen({ navigation, route }) {
       </KeyboardAvoidingView>
 
       {!fromRegistration && <BottomNavBar navigation={navigation} activeTab="perfil" />}
+      <AppConfirmDialog
+        visible={successVisible}
+        tone="success"
+        title="Metodo agregado"
+        message="Tu tarjeta fue vinculada correctamente."
+        confirmLabel="Aceptar"
+        showCancel={false}
+        onConfirm={finishSuccessfully}
+      />
     </SafeAreaView>
   );
 }

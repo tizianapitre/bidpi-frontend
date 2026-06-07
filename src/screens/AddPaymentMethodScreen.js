@@ -28,7 +28,7 @@ const OPTIONS = [
   {
     icon: 'receipt',
     title: 'Cheque certificado',
-    description: 'Subí una foto del cheque',
+    description: 'Saca foto o subi una imagen',
     screen: 'AddCertifiedCheck',
   },
 ];

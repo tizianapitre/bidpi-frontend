@@ -87,7 +87,7 @@ export default function RegisterStep1Screen({ navigation }) {
       }
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: 'images',
-        quality: 0.8,
+        quality: 0.55,
         allowsEditing: true,
         aspect: [3, 2],
       });
@@ -113,7 +113,7 @@ export default function RegisterStep1Screen({ navigation }) {
       }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: 'images',
-        quality: 0.8,
+        quality: 0.55,
         allowsEditing: true,
         aspect: [3, 2],
       });

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AppConfirmDialog from '../components/AppConfirmDialog';
 import BottomNavBar from '../components/BottomNavBar';
 import { useAuth } from '../context/AuthContext';
 import { getMe } from '../services/authService';
@@ -61,6 +62,7 @@ export default function ProfileScreen({ navigation }) {
   const { user, token, logout, isAuthenticated } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -74,7 +76,12 @@ export default function ProfileScreen({ navigation }) {
       .finally(() => setLoadingProfile(false));
   }, [isAuthenticated, navigation]);
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
+    setLogoutDialogVisible(true);
+  };
+
+  const confirmLogout = async () => {
+    setLogoutDialogVisible(false);
     await logout();
     navigation.getParent()?.reset({
       index: 0,
@@ -237,6 +244,18 @@ export default function ProfileScreen({ navigation }) {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <AppConfirmDialog
+        visible={logoutDialogVisible}
+        tone="danger"
+        iconName="logout"
+        title="Cerrar sesion"
+        message="Estas seguro de que queres cerrar tu sesion?"
+        cancelLabel="Cancelar"
+        confirmLabel="Cerrar sesion"
+        onCancel={() => setLogoutDialogVisible(false)}
+        onConfirm={confirmLogout}
+      />
 
       <BottomNavBar navigation={navigation} activeTab="perfil" />
     </SafeAreaView>

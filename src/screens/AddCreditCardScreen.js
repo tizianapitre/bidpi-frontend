@@ -128,7 +128,8 @@ export default function AddCreditCardScreen({ navigation, route }) {
         vencimientoMes: vencParsed.mes,
         vencimientoAnio: vencParsed.anio,
         codigoSeguridad: cvv,
-        esInternacional: usdChecked,
+        ars: arsChecked,
+        usd: usdChecked,
       });
       setSuccessVisible(true);
     } catch (err) {

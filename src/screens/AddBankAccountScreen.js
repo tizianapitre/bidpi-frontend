@@ -62,9 +62,7 @@ export default function AddBankAccountScreen({ navigation, route }) {
     else if (!/^\d+$/.test(cbuClean)) nextErrors.cbu = 'El CBU debe contener solo numeros.';
     else if (cbuClean.length !== 22) nextErrors.cbu = 'El CBU debe tener exactamente 22 digitos.';
     if (!arsChecked && !usdChecked) {
-      nextErrors.moneda = 'Selecciona la moneda de la cuenta (ARS o USD).';
-    } else if (arsChecked && usdChecked) {
-      nextErrors.moneda = 'Una cuenta bancaria solo admite una moneda.';
+      nextErrors.moneda = 'Selecciona al menos una moneda (ARS o USD).';
     }
 
     setErrors(nextErrors);
@@ -92,7 +90,8 @@ export default function AddBankAccountScreen({ navigation, route }) {
         titular: titular.trim(),
         cbu: cbuClean,
         banco: banco.trim(),
-        moneda: arsChecked ? 'ARS' : 'USD',
+        ars: arsChecked,
+        usd: usdChecked,
       });
       setSuccessVisible(true);
     } catch (err) {
@@ -207,7 +206,7 @@ export default function AddBankAccountScreen({ navigation, route }) {
             </FormField>
           </View>
 
-          <FormField label="Selecciona la moneda de la cuenta" error={errors.moneda}>
+          <FormField label="Selecciona las monedas que acepta" error={errors.moneda}>
             <View style={styles.checkboxGroup}>
               <TouchableOpacity
                 style={[styles.checkboxRow, errors.moneda && styles.choiceError]}

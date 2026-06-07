@@ -72,6 +72,7 @@ export default function AddBankAccountScreen({ navigation, route }) {
   };
 
   const finishSuccessfully = async () => {
+    setSuccessVisible(false);
     if (fromRegistration) {
       await clearRegistrationState();
       navigation.getParent()?.navigate('Main');

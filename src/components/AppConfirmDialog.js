@@ -59,7 +59,7 @@ export default function AppConfirmDialog({
       onRequestClose={handleCancel ?? (() => {})}
     >
       <Pressable style={styles.overlay} onPress={handleCancel}>
-        <Pressable style={styles.dialog}>
+        <View style={styles.dialog} onStartShouldSetResponder={() => true}>
           <View style={[styles.iconCircle, { backgroundColor: toneStyles.iconBg }]}>
             <MaterialIcons
               name={iconName ?? toneStyles.icon}
@@ -98,7 +98,7 @@ export default function AppConfirmDialog({
               )}
             </TouchableOpacity>
           </View>
-        </Pressable>
+        </View>
       </Pressable>
     </Modal>
   );

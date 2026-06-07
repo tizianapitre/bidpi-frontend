@@ -135,6 +135,7 @@ export default function AddCertifiedCheckScreen({ navigation, route }) {
   };
 
   const finishSuccessfully = async () => {
+    setSuccessVisible(false);
     if (fromRegistration) {
       await clearRegistrationState();
       navigation.getParent()?.navigate('Main');

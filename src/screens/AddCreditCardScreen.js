@@ -105,6 +105,7 @@ export default function AddCreditCardScreen({ navigation, route }) {
   };
 
   const finishSuccessfully = async () => {
+    setSuccessVisible(false);
     if (fromRegistration) {
       await clearRegistrationState();
       navigation.getParent()?.navigate('Main');

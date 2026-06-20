@@ -1,32 +1,10 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackHeader from '../components/BackHeader';
-import { payPenalty } from '../services/penaltyService';
 import { colors, spacing, typography } from '../theme';
-
-// ─── Mock de fallback ────────────────────────────────────────────────────────
-// Cuando el backend implemente GET /api/me/penalties/{id}, reemplazá este mock
-// con la llamada real en un useEffect y mapeá los campos del response aquí abajo.
-const MOCK_PENALTY = {
-  id: 1,
-  importe: 1700,
-  producto: 'Reloj Chronos Heritage',
-  motivo: 'Multa por mora',
-  fecha: '2026-05-12',
-  subastaId: '#992-AX',
-  estado: 'PENDIENTE',
-};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const formatDate = (dateStr) => {
@@ -41,69 +19,27 @@ const formatAmount = (n) =>
   n != null ? Number(n).toLocaleString('es-AR') : '—';
 
 // ─── Mapeo de campos ──────────────────────────────────────────────────────────
-// Normaliza tanto el formato del mock de PenaltiesScreen como el del backend
-// futuro hacia los nombres de campo que usa esta pantalla.
+// raw puede ser:
+//   a) item ya normalizado de PenaltiesScreen (tiene: tipo, monto, fecha, referencia, compraId)
+//   b) objeto crudo del backend (tiene: importe, motivo, fechaCreacion, compraId, estado)
 const normalizePenalty = (raw) => ({
-  id:        raw?.id                               ?? MOCK_PENALTY.id,
-  importe:   raw?.monto    ?? raw?.importe         ?? MOCK_PENALTY.importe,
-  producto:  raw?.tipo     ?? raw?.producto        ?? MOCK_PENALTY.producto,
-  motivo:    raw?.descripcion ?? raw?.motivo       ?? MOCK_PENALTY.motivo,
-  fecha:     raw?.fecha                            ?? MOCK_PENALTY.fecha,
-  subastaId: raw?.subasta  ?? raw?.subastaId       ?? MOCK_PENALTY.subastaId,
-  estado:    raw?.estado                           ?? MOCK_PENALTY.estado,
+  id:         raw?.id         ?? null,
+  importe:    raw?.importe    != null ? Number(raw.importe)
+            : raw?.monto      != null ? Number(raw.monto)
+            : null,
+  motivo:     raw?.motivo     ?? raw?.descripcion ?? raw?.tipo ?? null,
+  fecha:      raw?.fechaCreacion
+                ? String(raw.fechaCreacion).split('T')[0]
+                : raw?.fecha  ?? null,
+  referencia: raw?.referencia
+            ?? (raw?.compraId != null ? `Compra #${raw.compraId}` : null)
+            ?? null,
+  estado:     raw?.estado     ? String(raw.estado).toUpperCase() : null,
 });
-
-// ─── Opciones de pago ─────────────────────────────────────────────────────────
-const PAYMENT_OPTIONS = ['Tarjeta', 'Banco', 'Cheque'];
 
 // ─── Componente ───────────────────────────────────────────────────────────────
 export default function PenaltyDetailScreen({ navigation, route }) {
   const penalty = normalizePenalty(route.params?.penalty ?? null);
-
-  const [selectedMethod, setSelectedMethod] = useState(PAYMENT_OPTIONS[0]);
-  const [paying, setPaying] = useState(false);
-
-  const openMethodPicker = () => {
-    Alert.alert(
-      'Medio de Pago',
-      'Seleccioná un medio de pago',
-      [
-        ...PAYMENT_OPTIONS.map((opt) => ({
-          text: opt,
-          onPress: () => setSelectedMethod(opt),
-        })),
-        { text: 'Cancelar', style: 'cancel' },
-      ]
-    );
-  };
-
-  const handlePay = () => {
-    Alert.alert(
-      'Confirmar pago',
-      `¿Pagár $${formatAmount(penalty.importe)} con ${selectedMethod}?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Pagar',
-          onPress: async () => {
-            setPaying(true);
-            try {
-              // Cuando el backend implemente POST /api/me/penalties/{id}/pay,
-              // podés pasar también el medioPago: { medioPago: selectedMethod }
-              await payPenalty(penalty.id);
-              Alert.alert('Pago exitoso', 'La multa fue pagada correctamente.', [
-                { text: 'OK', onPress: () => navigation.goBack() },
-              ]);
-            } catch {
-              Alert.alert('Error', 'No se pudo procesar el pago. Intentá de nuevo.');
-            } finally {
-              setPaying(false);
-            }
-          },
-        },
-      ]
-    );
-  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -120,56 +56,54 @@ export default function PenaltyDetailScreen({ navigation, route }) {
         <View style={styles.amountSection}>
           <Text style={styles.amountEyebrow}>Total a pagar</Text>
           <View style={styles.amountRow}>
-            <Text style={styles.amountCurrency}>$</Text>
-            <Text style={styles.amountValue}>{formatAmount(penalty.importe)}</Text>
+            {penalty.importe != null ? (
+              <>
+                <Text style={styles.amountCurrency}>$</Text>
+                <Text style={styles.amountValue}>{formatAmount(penalty.importe)}</Text>
+              </>
+            ) : (
+              <Text style={styles.amountValue}>—</Text>
+            )}
           </View>
         </View>
 
         {/* Card de información */}
         <View style={styles.infoCard}>
-          <InfoRow label="Producto"   value={penalty.producto} />
-          <Divider />
-          <InfoRow label="Motivo"     value={penalty.motivo} />
-          <Divider />
-          <InfoRow label="Fecha"      value={formatDate(penalty.fecha)} />
-          <Divider />
-          <InfoRow label="Subasta ID" value={penalty.subastaId} mono />
+          <InfoRow label="Motivo" value={penalty.motivo ?? 'Sin motivo'} multiline />
+          {penalty.fecha != null && (
+            <>
+              <Divider />
+              <InfoRow label="Fecha" value={formatDate(penalty.fecha)} />
+            </>
+          )}
+          {penalty.referencia != null && (
+            <>
+              <Divider />
+              <InfoRow label="Referencia" value={penalty.referencia} mono />
+            </>
+          )}
+          {penalty.estado != null && (
+            <>
+              <Divider />
+              <InfoRow label="Estado" value={penalty.estado} />
+            </>
+          )}
         </View>
 
-        {/* Selector de medio de pago */}
-        <View style={styles.paymentSection}>
-          <Text style={styles.paymentLabel}>Medio de Pago</Text>
-          <TouchableOpacity
-            style={styles.pickerRow}
-            onPress={openMethodPicker}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.pickerValue}>{selectedMethod}</Text>
-            <MaterialIcons name="expand-more" size={22} color={colors.textMuted} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Botón PAGAR AHORA */}
+        {/* Botón de pago deshabilitado */}
         <View style={styles.ctaSection}>
-          <TouchableOpacity
-            onPress={handlePay}
-            activeOpacity={0.88}
-            disabled={paying}
-            style={[styles.ctaWrapper, paying && { opacity: 0.7 }]}
-          >
+          <View style={[styles.ctaWrapper, { shadowOpacity: 0, elevation: 0 }]}>
             <LinearGradient
-              colors={['#0FA3B1', '#81DC5A']}
+              colors={['#B0BEC5', '#CFD8DC']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.ctaBtn}
             >
-              {paying ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.ctaBtnText}>PAGAR AHORA</Text>
-              )}
+              <Text style={[styles.ctaBtnText, { color: 'rgba(255,255,255,0.7)' }]}>
+                PAGO PRÓXIMAMENTE
+              </Text>
             </LinearGradient>
-          </TouchableOpacity>
+          </View>
         </View>
 
         {/* Footer */}
@@ -183,11 +117,14 @@ export default function PenaltyDetailScreen({ navigation, route }) {
 }
 
 // ─── Sub-componentes ──────────────────────────────────────────────────────────
-function InfoRow({ label, value, mono }) {
+function InfoRow({ label, value, mono, multiline }) {
   return (
-    <View style={rowStyles.row}>
-      <Text style={rowStyles.label}>{label}</Text>
-      <Text style={[rowStyles.value, mono && rowStyles.mono]} numberOfLines={2}>
+    <View style={[rowStyles.row, multiline && rowStyles.rowMultiline]}>
+      <Text style={[rowStyles.label, multiline && rowStyles.labelMultiline]}>{label}</Text>
+      <Text
+        style={[rowStyles.value, mono && rowStyles.mono, multiline && rowStyles.valueMultiline]}
+        numberOfLines={multiline ? 0 : 2}
+      >
         {value ?? '—'}
       </Text>
     </View>
@@ -205,11 +142,19 @@ const rowStyles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: spacing.md,
   },
+  rowMultiline: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 4,
+  },
   label: {
     fontSize: typography.fontSizeSM,
     fontWeight: typography.fontWeightMedium,
     color: colors.textSecondary,
     flex: 1,
+  },
+  labelMultiline: {
+    flex: 0,
   },
   value: {
     fontSize: typography.fontSizeSM,
@@ -217,6 +162,11 @@ const rowStyles = StyleSheet.create({
     color: colors.textPrimary,
     flex: 1,
     textAlign: 'right',
+  },
+  valueMultiline: {
+    flex: 0,
+    textAlign: 'left',
+    lineHeight: 20,
   },
   mono: {
     fontVariant: ['tabular-nums'],
@@ -284,36 +234,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xxl,
     paddingVertical: spacing.sm,
     marginBottom: spacing.huge,
-  },
-
-  // Payment
-  paymentSection: {
-    marginBottom: spacing.huge,
-  },
-  paymentLabel: {
-    fontSize: 12,
-    fontWeight: typography.fontWeightSemiBold,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1.5,
-    opacity: 0.7,
-    marginBottom: spacing.lg,
-  },
-  pickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(188,201,203,0.4)',
-  },
-  pickerValue: {
-    fontSize: typography.fontSizeMD,
-    fontWeight: typography.fontWeightSemiBold,
-    color: colors.textPrimary,
   },
 
   // CTA

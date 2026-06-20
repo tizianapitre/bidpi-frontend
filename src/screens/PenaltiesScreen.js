@@ -13,20 +13,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BottomNavBar from '../components/BottomNavBar';
 import { useAuth } from '../context/AuthContext';
-import { getPenalties, payPenalty } from '../services/penaltyService';
+import { getPenalties } from '../services/penaltyService';
 import { colors, spacing, typography } from '../theme';
 
-const MOCK_PENALTIES = [
-  {
-    id: 1,
-    tipo: 'Multa por Pago Atrasado',
-    referencia: '#123',
-    monto: 1700,
-    estado: 'pendiente',
-    fecha: '2023-10-24',
-    descripcion: 'Multa aplicada por incumplimiento de pago en la subasta #456.',
-  },
-];
+// Convierte un objeto del backend (PenaltyResponse) al formato interno que usa PenaltyCard.
+const normalizeApiPenalty = (raw) => ({
+  id:          raw.id,
+  tipo:        raw.motivo ?? 'Sin motivo',
+  referencia:  raw.compraId != null ? `Compra #${raw.compraId}` : null,
+  monto:       raw.importe != null ? Number(raw.importe) : null,
+  estado:      typeof raw.estado === 'string' ? raw.estado.toUpperCase() : 'PENDIENTE',
+  fecha:       raw.fechaCreacion ? String(raw.fechaCreacion).split('T')[0] : null,
+  descripcion: raw.motivo ?? 'Sin motivo',
+  compraId:    raw.compraId ?? null,
+});
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '—';
@@ -43,19 +43,19 @@ export default function PenaltiesScreen({ navigation }) {
   const [penalties, setPenalties]   = useState([]);
   const [loading, setLoading]       = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [offlineMode, setOfflineMode] = useState(false);
-  const [payingId, setPayingId]     = useState(null);
+  const [hasError, setHasError]     = useState(false);
 
   const inicial = (user?.nombre ?? 'U').charAt(0).toUpperCase();
 
   const load = useCallback(async () => {
     try {
-      setOfflineMode(false);
+      setHasError(false);
       const data = await getPenalties();
-      setPenalties(Array.isArray(data) ? data : data.content ?? []);
+      const list = Array.isArray(data) ? data : (data?.content ?? []);
+      setPenalties(list.map(normalizeApiPenalty));
     } catch {
-      setPenalties(MOCK_PENALTIES);
-      setOfflineMode(true);
+      setHasError(true);
+      setPenalties([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -66,33 +66,15 @@ export default function PenaltiesScreen({ navigation }) {
 
   const onRefresh = () => { setRefreshing(true); load(); };
 
-  const handlePay = async (penalty) => {
+  const handlePay = () => {
     Alert.alert(
-      'Confirmar pago',
-      `¿Pagár la multa "${penalty.tipo}" por $${formatAmount(penalty.monto)}?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Pagar',
-          style: 'default',
-          onPress: async () => {
-            setPayingId(penalty.id);
-            try {
-              await payPenalty(penalty.id);
-              Alert.alert('Pago exitoso', 'La multa fue pagada correctamente.');
-              load();
-            } catch {
-              Alert.alert('Error', 'No se pudo procesar el pago. Intentá de nuevo.');
-            } finally {
-              setPayingId(null);
-            }
-          },
-        },
-      ]
+      'Pago de multas',
+      'El pago de multas estará disponible próximamente.',
+      [{ text: 'Entendido', style: 'cancel' }]
     );
   };
 
-  const pendientes = penalties.filter((p) => p.estado === 'pendiente');
+  const pendientes = penalties.filter((p) => String(p.estado).toUpperCase() === 'PENDIENTE');
   const totalPendiente = pendientes.reduce((acc, p) => acc + (p.monto ?? 0), 0);
 
   return (
@@ -149,11 +131,11 @@ export default function PenaltiesScreen({ navigation }) {
           </View>
         </View>
 
-        {/* Banner offline */}
-        {offlineMode && (
+        {/* Banner error */}
+        {hasError && (
           <View style={styles.offlineBanner}>
             <MaterialIcons name="wifi-off" size={14} color="#92400E" style={{ marginRight: 6 }} />
-            <Text style={styles.offlineText}>Sin conexión — mostrando datos de ejemplo</Text>
+            <Text style={styles.offlineText}>No se pudo cargar. Deslizá para reintentar.</Text>
           </View>
         )}
 
@@ -175,6 +157,14 @@ export default function PenaltiesScreen({ navigation }) {
               color={colors.primaryContainer}
               style={{ marginTop: spacing.huge }}
             />
+          ) : hasError ? (
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIconCircle}>
+                <MaterialIcons name="wifi-off" size={28} color={colors.error} />
+              </View>
+              <Text style={styles.emptyTitle}>No se pudo cargar</Text>
+              <Text style={styles.emptySubtitle}>Verificá tu conexión y deslizá para reintentar.</Text>
+            </View>
           ) : penalties.length === 0 ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIconCircle}>
@@ -189,8 +179,8 @@ export default function PenaltiesScreen({ navigation }) {
                 <PenaltyCard
                   key={String(item.id)}
                   item={item}
-                  paying={payingId === item.id}
-                  onPay={() => handlePay(item)}
+                  paying={false}
+                  onPay={handlePay}
                   onDetail={() =>
                     navigation.navigate('PenaltyDetail', { penaltyId: item.id, penalty: item })
                   }
@@ -217,7 +207,10 @@ export default function PenaltiesScreen({ navigation }) {
 }
 
 function PenaltyCard({ item, paying, onPay, onDetail }) {
-  const isPending = item.estado === 'pendiente';
+  const isPending = String(item.estado).toUpperCase() === 'PENDIENTE';
+  const estadoLabel = item.estado
+    ? item.estado.charAt(0).toUpperCase() + item.estado.slice(1).toLowerCase()
+    : '—';
 
   return (
     <View style={cardStyles.card}>
@@ -234,7 +227,7 @@ function PenaltyCard({ item, paying, onPay, onDetail }) {
           <View style={cardStyles.info}>
             <Text style={cardStyles.tipo} numberOfLines={2}>{item.tipo}</Text>
             <Text style={cardStyles.ref}>
-              ID: {item.id}{item.referencia ? ` • Ref: ${item.referencia}` : ''}
+              ID: {item.id}{item.referencia ? ` • ${item.referencia}` : ''}
             </Text>
           </View>
         </View>
@@ -242,7 +235,11 @@ function PenaltyCard({ item, paying, onPay, onDetail }) {
         <View style={cardStyles.bottomRow}>
           <View>
             <Text style={cardStyles.montoLabel}>Monto Final</Text>
-            <Text style={cardStyles.monto}>${(item.monto ?? 0).toLocaleString('es-AR')}</Text>
+            {item.monto != null ? (
+              <Text style={cardStyles.monto}>${item.monto.toLocaleString('es-AR')}</Text>
+            ) : (
+              <Text style={cardStyles.monto}>—</Text>
+            )}
           </View>
           {isPending && (
             <TouchableOpacity
@@ -260,7 +257,7 @@ function PenaltyCard({ item, paying, onPay, onDetail }) {
           )}
           {!isPending && (
             <View style={cardStyles.paidBadge}>
-              <Text style={cardStyles.paidBadgeText}>Pagada</Text>
+              <Text style={cardStyles.paidBadgeText}>{estadoLabel}</Text>
             </View>
           )}
         </View>

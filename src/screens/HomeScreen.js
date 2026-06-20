@@ -115,7 +115,11 @@ export default function HomeScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.headerIconBtn} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.headerIconBtn}
+          activeOpacity={0.7}
+          onPress={() => navigation.navigate('Notifications')}
+        >
           <MaterialIcons name="notifications-none" size={22} color={colors.textMuted} />
         </TouchableOpacity>
         <Text style={styles.headerLogo}>bidpi</Text>

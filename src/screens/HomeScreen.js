@@ -1,4 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -15,6 +16,7 @@ import AuctionCard from '../components/AuctionCard';
 import BottomNavBar from '../components/BottomNavBar';
 import { useAuth } from '../context/AuthContext';
 import { listAuctions } from '../services/auctionService';
+import { getNotifications } from '../services/notificationService';
 import { colors, spacing, typography } from '../theme';
 
 const TABS = [
@@ -85,6 +87,7 @@ export default function HomeScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const fetchAuctions = useCallback(async (estadoOnline) => {
     try {
@@ -110,6 +113,18 @@ export default function HomeScreen({ navigation }) {
     fetchAuctions(activeTab);
   };
 
+  // Refresca el contador de no leídas cada vez que HomeScreen gana foco
+  useFocusEffect(
+    useCallback(() => {
+      getNotifications()
+        .then((data) => {
+          const list = Array.isArray(data) ? data : (data?.content ?? []);
+          setUnreadCount(list.filter((n) => n.leida === false).length);
+        })
+        .catch(() => setUnreadCount(0));
+    }, [])
+  );
+
   const firstName = user?.nombre?.split(' ')[0] ?? 'Bienvenido';
 
   return (
@@ -121,6 +136,13 @@ export default function HomeScreen({ navigation }) {
           onPress={() => navigation.navigate('Notifications')}
         >
           <MaterialIcons name="notifications-none" size={22} color={colors.textMuted} />
+          {unreadCount > 0 && (
+            <View style={styles.notifBadge}>
+              <Text style={styles.notifBadgeText}>
+                {unreadCount > 9 ? '9+' : String(unreadCount)}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
         <Text style={styles.headerLogo}>bidpi</Text>
         <TouchableOpacity style={styles.headerIconBtn} activeOpacity={0.7}>
@@ -227,6 +249,27 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceContainer,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: 1,
+    right: 1,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: colors.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: '#fff',
+  },
+  notifBadgeText: {
+    color: '#fff',
+    fontSize: 9,
+    fontWeight: typography.fontWeightExtraBold,
+    letterSpacing: 0.2,
+    lineHeight: 11,
   },
   headerLogo: {
     fontSize: 22,

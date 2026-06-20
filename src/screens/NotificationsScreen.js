@@ -74,26 +74,43 @@ export default function NotificationsScreen({ navigation }) {
     }
   }, []);
 
+  // Poll silencioso cada 30s — no toca loading ni error, no reemplaza datos válidos si falla
+  const pollInBackground = useCallback(async () => {
+    try {
+      const data = await getNotifications();
+      const list = Array.isArray(data) ? data : (data?.content ?? []);
+      setNotifications(list.map(normalizeNotification));
+    } catch {
+      // silently ignore: el usuario ya tiene datos válidos en pantalla
+    }
+  }, []);
+
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    const interval = setInterval(pollInBackground, 30000);
+    return () => clearInterval(interval);
+  }, [pollInBackground]);
 
   const onRefresh = () => { setRefreshing(true); load(); };
 
-  const handlePress = async (notification) => {
-    if (notification.leida) return;
-
-    // Optimistic: marcar leída antes de que responda el backend
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === notification.id ? { ...n, leida: true } : n))
-    );
-
-    try {
-      await markNotificationAsRead(notification.id);
-    } catch {
-      // Revertir si falló
+  const handlePress = (notification) => {
+    if (!notification.leida) {
+      // Optimistic: marcar leída visualmente de inmediato
       setNotifications((prev) =>
-        prev.map((n) => (n.id === notification.id ? { ...n, leida: false } : n))
+        prev.map((n) => (n.id === notification.id ? { ...n, leida: true } : n))
       );
+      // Persistir en background; revertir si falla
+      markNotificationAsRead(notification.id).catch(() => {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notification.id ? { ...n, leida: false } : n))
+        );
+      });
     }
+    // Navegar al detalle con el estado visual actualizado (leida: true)
+    navigation.navigate('NotificationDetail', {
+      notification: notification.leida ? notification : { ...notification, leida: true },
+    });
   };
 
   const unreadCount = notifications.filter((n) => !n.leida).length;

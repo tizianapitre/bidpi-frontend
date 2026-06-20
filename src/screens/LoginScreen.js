@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -14,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AppConfirmDialog from '../components/AppConfirmDialog';
 import { useAuth } from '../context/AuthContext';
 import { colors, spacing, typography } from '../theme';
 
@@ -24,6 +24,7 @@ export default function LoginScreen({ navigation }) {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState(null);
 
   const validate = () => {
     const e = {};
@@ -36,6 +37,7 @@ export default function LoginScreen({ navigation }) {
 
   const handleLogin = async () => {
     if (!validate()) return;
+    setSubmitError(null);
     setLoading(true);
     try {
       await login(email.trim(), password);
@@ -54,7 +56,7 @@ export default function LoginScreen({ navigation }) {
           ? 'No se pudo conectar con el servidor. Verificá que el backend esté corriendo y que el celular esté en la misma red WiFi.'
           : err.message || 'Error al iniciar sesión. Intentá de nuevo.';
 
-      Alert.alert('Error', msg);
+      setSubmitError(msg);
     } finally {
       setLoading(false);
     }
@@ -114,7 +116,11 @@ export default function LoginScreen({ navigation }) {
                 <TextInput
                   style={styles.textInput}
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={(value) => {
+                    setEmail(value);
+                    setSubmitError(null);
+                    if (errors.email) setErrors((current) => ({ ...current, email: null }));
+                  }}
                   placeholder="tu@email.com"
                   placeholderTextColor={colors.textMuted}
                   keyboardType="email-address"
@@ -137,7 +143,11 @@ export default function LoginScreen({ navigation }) {
                 <TextInput
                   style={styles.textInput}
                   value={password}
-                  onChangeText={setPassword}
+                  onChangeText={(value) => {
+                    setPassword(value);
+                    setSubmitError(null);
+                    if (errors.password) setErrors((current) => ({ ...current, password: null }));
+                  }}
                   placeholder="••••••••"
                   placeholderTextColor={colors.textMuted}
                   secureTextEntry={!passwordVisible}
@@ -199,6 +209,17 @@ export default function LoginScreen({ navigation }) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <AppConfirmDialog
+        visible={!!submitError}
+        title="No pudimos iniciar sesión"
+        message={submitError}
+        iconName="lock-outline"
+        tone="danger"
+        showCancel={false}
+        confirmLabel="OK"
+        onConfirm={() => setSubmitError(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -348,7 +369,6 @@ const styles = StyleSheet.create({
     color: colors.error,
     marginTop: spacing.xs,
   },
-
   // CTA
   ctaWrapper: {
     marginTop: spacing.md,

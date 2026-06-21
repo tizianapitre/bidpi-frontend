@@ -4,6 +4,7 @@ import AuctionDetailScreen from '../screens/AuctionDetailScreen';
 import AuctionItemDetailScreen from '../screens/AuctionItemDetailScreen';
 import CurrentItemScreen from '../screens/CurrentItemScreen';
 import HomeScreen from '../screens/HomeScreen';
+import MyAuctionsScreen from '../screens/MyAuctionsScreen';
 import AddBankAccountScreen from '../screens/AddBankAccountScreen';
 import AddCertifiedCheckScreen from '../screens/AddCertifiedCheckScreen';
 import AddCreditCardScreen from '../screens/AddCreditCardScreen';
@@ -30,6 +31,7 @@ export default function MainNavigator() {
       }}
     >
       <Stack.Screen name="Home"              component={HomeScreen}             options={{ headerShown: false }} />
+      <Stack.Screen name="MyAuctions"        component={MyAuctionsScreen}       options={{ headerShown: false }} />
       <Stack.Screen name="Notifications"      component={NotificationsScreen}      options={{ headerShown: false }} />
       <Stack.Screen name="NotificationDetail" component={NotificationDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AuctionDetail"     component={AuctionDetailScreen}    options={{ headerShown: false }} />

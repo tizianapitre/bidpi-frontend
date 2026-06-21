@@ -6,7 +6,7 @@ import { colors, typography } from '../theme';
 import { getPendingEmail, getRegistrationStep } from '../utils/storage';
 
 const ITEMS = [
-  { key: 'subastas', label: 'Subastas', iconActive: 'gavel',        iconInactive: 'gavel',          screen: 'Home' },
+  { key: 'subastas', label: 'Subastas', iconActive: 'gavel',        iconInactive: 'gavel',          screen: 'MyAuctions' },
   { key: 'home',     label: 'Home',     iconActive: 'home',         iconInactive: 'home',           screen: 'Home' },
   { key: 'perfil',   label: 'Perfil',   iconActive: 'person',       iconInactive: 'person-outline', screen: 'Profile' },
 ];

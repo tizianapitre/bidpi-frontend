@@ -28,6 +28,16 @@ export const getCurrentItem = async (auctionId) => {
   return response.data;
 };
 
+export const getMyAuctionHistory = async () => {
+  const response = await api.get('/api/me/auctions/history');
+  return response.data;
+};
+
+export const getMyRegisteredAuctions = async () => {
+  const response = await api.get('/api/me/auctions/registered');
+  return response.data;
+};
+
 // En el backend el endpoint es /register (el PDF lo llama /join)
 export const joinAuction = async (auctionId, medioPagoId) => {
   const response = await api.post(`/api/auctions/${auctionId}/register`, { medioPagoId });

@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors, radii, shadows, spacing, typography } from '../theme';
+import { API_BASE_URL } from '../config';
 
 const STATUS_COLORS = {
   en_vivo: colors.statusAbierta,
@@ -36,12 +37,16 @@ export default function AuctionCard({ auction, onPress }) {
   const statusColor = STATUS_COLORS[statusKey] || colors.statusCerrada;
   const statusLabel = STATUS_LABELS[statusKey] || auction.estadoOnline || auction.estado;
   const catColor = CAT_COLORS[auction.categoria] || colors.catComun;
+  const coverUri = auction.portadaUrl
+    ? (auction.portadaUrl.startsWith('http') ? auction.portadaUrl : `${API_BASE_URL}${auction.portadaUrl}`)
+    : null;
   const categoryLabel = auction.categoria
     ? auction.categoria.charAt(0).toUpperCase() + auction.categoria.slice(1)
     : 'Categoría';
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.88}>
+      {coverUri && <Image source={{ uri: coverUri }} style={styles.cover} resizeMode="cover" />}
       <View style={[styles.cardHeader, { backgroundColor: statusColor + '18' }]}>
         <View style={[styles.badge, { backgroundColor: statusColor }]}>
           <Text style={styles.badgeText}>{statusLabel}</Text>
@@ -99,6 +104,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
+  },
+  cover: {
+    width: '100%',
+    height: 170,
+    backgroundColor: colors.surfaceContainer,
   },
   badge: {
     borderRadius: radii.full,

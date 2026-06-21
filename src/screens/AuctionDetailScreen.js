@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -14,8 +13,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
+import AppConfirmDialog from '../components/AppConfirmDialog';
 import { useAuth } from '../context/AuthContext';
-import { getAuction, getCatalog, joinAuction } from '../services/auctionService';
+import { getAuction, getCatalog, getMyRegisteredAuctions, joinAuction } from '../services/auctionService';
 import { getPaymentMethods } from '../services/paymentMethodService';
 import { colors, spacing, typography } from '../theme';
 
@@ -71,6 +71,9 @@ export default function AuctionDetailScreen({ navigation, route }) {
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [loadingPayments, setLoadingPayments] = useState(false);
   const [registeringPaymentId, setRegisteringPaymentId] = useState(null);
+  const [registrationNotice, setRegistrationNotice] = useState(null);
+  const [isRegistered, setIsRegistered] = useState(false);
+  const [checkingRegistration, setCheckingRegistration] = useState(isAuthenticated);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,25 +105,54 @@ export default function AuctionDetailScreen({ navigation, route }) {
     return () => { cancelled = true; };
   }, [auctionId]);
 
-  const handleRegister = async () => {
+  useEffect(() => {
+    let cancelled = false;
     if (!isAuthenticated) {
-      Alert.alert(
-        'Cuenta requerida',
-        'Tu cuenta debe estar aprobada para registrarte en subastas.',
-        [{ text: 'Entendido' }]
-      );
-      return;
+      setIsRegistered(false);
+      setCheckingRegistration(false);
+      return undefined;
     }
-    Alert.alert('Próximamente', 'El registro en subastas estará disponible en la próxima versión.');
+
+    setCheckingRegistration(true);
+    getMyRegisteredAuctions()
+      .then((registeredAuctions) => {
+        if (!cancelled) {
+          setIsRegistered(
+            (Array.isArray(registeredAuctions) ? registeredAuctions : [])
+              .some((registered) => Number(registered.subastaId) === Number(auctionId))
+          );
+        }
+      })
+      .catch(() => {
+        // El backend vuelve a validar al confirmar, aunque esta consulta falle.
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingRegistration(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [auctionId, isAuthenticated]);
+
+  const showRegistrationNotice = (notice) => setRegistrationNotice(notice);
+
+  const closeRegistrationNotice = () => setRegistrationNotice(null);
+
+  const confirmRegistrationNotice = () => {
+    const action = registrationNotice?.onConfirm;
+    closeRegistrationNotice();
+    action?.();
   };
 
   const handleAuctionRegistration = async () => {
     if (!isAuthenticated) {
-      Alert.alert(
-        'Cuenta requerida',
-        'Tu cuenta debe estar aprobada para registrarte en subastas.',
-        [{ text: 'Entendido' }]
-      );
+      showRegistrationNotice({
+        title: 'Necesitás una cuenta aprobada',
+        message: 'Iniciá sesión con una cuenta admitida para registrarte. Podés seguir explorando las subastas disponibles.',
+        iconName: 'person-outline',
+        tone: 'primary',
+        confirmLabel: 'Seguir explorando',
+        showCancel: false,
+      });
       return;
     }
 
@@ -132,10 +164,14 @@ export default function AuctionDetailScreen({ navigation, route }) {
       setPaymentMethods(verifiedMethods);
       setPaymentModalVisible(true);
     } catch (requestError) {
-      Alert.alert(
-        'No se pudieron cargar tus medios de pago',
-        requestError?.message || 'Intenta nuevamente en unos segundos.'
-      );
+      showRegistrationNotice({
+        title: 'No pudimos cargar tus medios de pago',
+        message: requestError?.message || 'Intentá nuevamente en unos segundos. Podés seguir usando la aplicación.',
+        iconName: 'sync-problem',
+        tone: 'warning',
+        confirmLabel: 'Entendido',
+        showCancel: false,
+      });
     } finally {
       setLoadingPayments(false);
     }
@@ -145,17 +181,69 @@ export default function AuctionDetailScreen({ navigation, route }) {
     try {
       setRegisteringPaymentId(paymentMethod.id);
       await joinAuction(auctionId, paymentMethod.id);
+      setIsRegistered(true);
       setPaymentModalVisible(false);
-      Alert.alert(
-        'Registro confirmado',
-        'Ya estas registrado en esta subasta.',
-        [{ text: 'Ver mis subastas', onPress: () => navigation.navigate('MyAuctions') }]
-      );
+      showRegistrationNotice({
+        title: '¡Registro confirmado!',
+        message: 'Ya estás registrado en esta subasta. La vas a encontrar en Mis subastas.',
+        iconName: 'check-circle',
+        tone: 'success',
+        cancelLabel: 'Seguir explorando',
+        confirmLabel: 'Ver mis subastas',
+        onConfirm: () => navigation.navigate('MyAuctions'),
+      });
     } catch (requestError) {
-      Alert.alert(
-        'No se pudo registrar',
-        requestError?.message || 'Revisa que cumplas los requisitos de la subasta.'
-      );
+      const errorMessage = requestError?.message || '';
+      const normalizedMessage = errorMessage.toLowerCase();
+
+      if (requestError?.status === 409 && normalizedMessage.includes('ya esta registrado')) {
+        setIsRegistered(true);
+        setPaymentModalVisible(false);
+        showRegistrationNotice({
+          title: 'Ya estás registrado',
+          message: 'Tu lugar en esta subasta ya estaba confirmado. Podés verla desde Mis subastas.',
+          iconName: 'check-circle',
+          tone: 'success',
+          cancelLabel: 'Seguir explorando',
+          confirmLabel: 'Ver mis subastas',
+          onConfirm: () => navigation.navigate('MyAuctions'),
+        });
+      } else if (requestError?.status === 403 || normalizedMessage.includes('categoria')) {
+        setPaymentModalVisible(false);
+        showRegistrationNotice({
+          title: 'Esta subasta requiere otra categoría',
+          message: `Tu categoría actual no alcanza para una subasta ${auction?.categoria || 'de este nivel'}. Esto no afecta tu cuenta: podés seguir explorando y participar en otras subastas.`,
+          iconName: 'workspace-premium',
+          tone: 'warning',
+          confirmLabel: 'Seguir explorando',
+          showCancel: false,
+        });
+      } else if (
+        requestError?.status === 422 &&
+        (normalizedMessage.includes('no alcanza') || normalizedMessage.includes('monto garantizado'))
+      ) {
+        showRegistrationNotice({
+          title: 'Fondos insuficientes',
+          message: 'El medio seleccionado no cubre el precio base mínimo de esta subasta. Podés elegir otro medio o revisar tus medios de pago.',
+          iconName: 'account-balance-wallet',
+          tone: 'warning',
+          cancelLabel: 'Elegir otro',
+          confirmLabel: 'Ver medios de pago',
+          onConfirm: () => {
+            setPaymentModalVisible(false);
+            navigation.navigate('PaymentMethods');
+          },
+        });
+      } else {
+        showRegistrationNotice({
+          title: 'No pudimos completar el registro',
+          message: errorMessage || 'Revisá los requisitos de la subasta e intentá nuevamente.',
+          iconName: 'error-outline',
+          tone: 'warning',
+          confirmLabel: 'Entendido',
+          showCancel: false,
+        });
+      }
     } finally {
       setRegisteringPaymentId(null);
     }
@@ -185,7 +273,12 @@ export default function AuctionDetailScreen({ navigation, route }) {
   const statusKey = getOnlineStatusKey(auction);
   const statusLabel = auction ? ONLINE_STATUS_LABELS[statusKey] ?? auction.estadoOnline ?? auction.estado : null;
   const isLive = statusKey === 'en_vivo';
-  const primaryButtonLabel = isLive ? 'Ver como espectador' : 'Registrarse en la Subasta';
+  const registrationLocked = !isLive && isRegistered;
+  const primaryButtonLabel = isLive
+    ? 'Ver como espectador'
+    : isRegistered
+      ? 'Ya estás registrado'
+      : 'Registrarse en la Subasta';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -242,20 +335,28 @@ export default function AuctionDetailScreen({ navigation, route }) {
         <TouchableOpacity
           onPress={handlePrimaryAction}
           activeOpacity={0.88}
-          style={[styles.registerWrapper, loadingPayments && styles.registerWrapperDisabled]}
-          disabled={loadingPayments}
+          style={[
+            styles.registerWrapper,
+            (loadingPayments || checkingRegistration || registrationLocked) && styles.registerWrapperDisabled,
+          ]}
+          disabled={loadingPayments || checkingRegistration || registrationLocked}
         >
           <LinearGradient
-            colors={['#0FA3B1', '#81DC5A']}
+            colors={registrationLocked ? ['#267200', '#267200'] : ['#0FA3B1', '#81DC5A']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.registerBtn}
           >
-            {loadingPayments ? (
+            {loadingPayments || checkingRegistration ? (
               <ActivityIndicator color="#fff" />
             ) : (
               <>
-                <MaterialIcons name="gavel" size={20} color="#fff" style={{ marginRight: spacing.sm }} />
+                <MaterialIcons
+                  name={registrationLocked ? 'check-circle' : 'gavel'}
+                  size={20}
+                  color="#fff"
+                  style={{ marginRight: spacing.sm }}
+                />
                 <Text style={styles.registerBtnText}>{primaryButtonLabel}</Text>
               </>
             )}
@@ -382,6 +483,19 @@ export default function AuctionDetailScreen({ navigation, route }) {
           </View>
         </View>
       </Modal>
+
+      <AppConfirmDialog
+        visible={!!registrationNotice}
+        title={registrationNotice?.title}
+        message={registrationNotice?.message}
+        iconName={registrationNotice?.iconName}
+        tone={registrationNotice?.tone}
+        cancelLabel={registrationNotice?.cancelLabel}
+        confirmLabel={registrationNotice?.confirmLabel}
+        showCancel={registrationNotice?.showCancel ?? true}
+        onCancel={closeRegistrationNotice}
+        onConfirm={confirmRegistrationNotice}
+      />
 
       {/* Bottom nav */}
       <BottomNavBar navigation={navigation} />

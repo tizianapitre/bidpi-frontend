@@ -1,5 +1,13 @@
 import api from './api';
 
+const normalizeCatalogItem = (item) => ({
+  ...item,
+  id: item.id ?? item.itemId,
+  nombre: item.nombre ?? item.nombreItem,
+  artista: item.artista ?? item.artistaDiseniador,
+  año: item.año ?? (item.fechaCreacion ? Number(item.fechaCreacion.slice(0, 4)) : null),
+});
+
 export const listAuctions = async ({ estado, moneda, page = 0, size = 10 } = {}) => {
   const params = { page, size };
   if (estado) params.estado = estado;
@@ -15,12 +23,15 @@ export const getAuction = async (auctionId) => {
 
 export const getCatalog = async (auctionId) => {
   const response = await api.get(`/api/auctions/${auctionId}/catalog`);
-  return response.data; // { auctionId, catalogId, descripcion, items }
+  return {
+    ...response.data,
+    items: (response.data.items || []).map(normalizeCatalogItem),
+  };
 };
 
 export const getCatalogItem = async (auctionId, itemId) => {
   const response = await api.get(`/api/auctions/${auctionId}/catalog/${itemId}`);
-  return response.data;
+  return normalizeCatalogItem(response.data);
 };
 
 export const getCurrentItem = async (auctionId) => {

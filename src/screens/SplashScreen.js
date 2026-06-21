@@ -39,26 +39,26 @@ export default function SplashScreen({ navigation }) {
       // Flujo de registro en curso — redirigir a la pantalla correspondiente
       if (step === 'pending_validation') {
         const email = await getPendingEmail();
-        navigation.replace('Login', {
+        navigation.replace('Auth', {
           screen: 'RegisterStep1Success',
           params: { email },
         });
       } else if (step === 'account_validated') {
-        navigation.replace('Login', { screen: 'AccountValidated' });
+        navigation.replace('Auth', { screen: 'AccountValidated' });
       } else if (step === 'verification_code') {
-        navigation.replace('Login', { screen: 'VerificationCode' });
+        navigation.replace('Auth', { screen: 'VerificationCode' });
       } else if (step === 'create_password') {
         const clienteId = await getPendingClienteId();
         const codigo = await getPendingCode();
-        navigation.replace('Login', {
+        navigation.replace('Auth', {
           screen: 'PasswordCreation',
           params: { clienteId, codigo },
         });
       } else if (step === 'payment_methods') {
-        navigation.replace('Login', { screen: 'RegistrationPayment' });
+        navigation.replace('Auth', { screen: 'RegistrationPayment' });
       } else {
         // Sin registro en curso — flujo normal
-        navigation.replace(isAuthenticated ? 'Main' : 'Login');
+        navigation.replace(isAuthenticated ? 'Main' : 'Auth');
       }
     };
 

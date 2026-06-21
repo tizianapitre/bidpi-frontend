@@ -6,6 +6,6 @@
 //
 // Para saber tu IP local en Mac: ipconfig getifaddr en0
 //
-// IP actual detectada: 192.168.0.5
+// IP actual detectada: 192.168.0.94
 
-export const API_BASE_URL = 'https://mannish-stylus-bauble.ngrok-free.dev';
+export const API_BASE_URL = 'http://192.168.0.94:8080';

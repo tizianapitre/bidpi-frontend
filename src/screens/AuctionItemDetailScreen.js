@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +17,7 @@ import BottomNavBar from '../components/BottomNavBar';
 import { useAuth } from '../context/AuthContext';
 import { getCatalogItem } from '../services/auctionService';
 import { colors, spacing, typography } from '../theme';
+import { API_BASE_URL } from '../config';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const GALLERY_HEIGHT = SCREEN_WIDTH * 1.1;
@@ -45,6 +47,10 @@ const GALLERY_COLORS = [
   ['#0FA3B1', '#81DC5A'],
   ['#5948CE', '#0FA3B1'],
 ];
+
+const imageUrl = (path) => (
+  path?.startsWith('http') ? path : `${API_BASE_URL}${path}`
+);
 
 export default function AuctionItemDetailScreen({ navigation, route }) {
   const { auctionId, itemId, item: preloaded } = route.params ?? {};
@@ -114,26 +120,27 @@ export default function AuctionItemDetailScreen({ navigation, route }) {
           >
             {slides.map((slide, i) => (
               <View key={i} style={styles.gallerySlide}>
-                <LinearGradient
-                  colors={Array.isArray(slide) ? slide : ['#0FA3B1', '#81DC5A']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                {/* Placeholder icon */}
-                <View style={styles.galleryPlaceholder}>
-                  <MaterialIcons name="image" size={64} color="rgba(255,255,255,0.4)" />
-                </View>
+                {Array.isArray(slide) ? (
+                  <>
+                    <LinearGradient
+                      colors={slide}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <View style={styles.galleryPlaceholder}>
+                      <MaterialIcons name="image" size={64} color="rgba(255,255,255,0.4)" />
+                    </View>
+                  </>
+                ) : (
+                  <Image source={{ uri: imageUrl(slide) }} style={styles.galleryImage} resizeMode="cover" />
+                )}
               </View>
             ))}
           </ScrollView>
 
           {/* Overlay badges */}
           <View style={styles.overlayBadges}>
-            <View style={styles.liveBadge}>
-              <View style={styles.liveDot} />
-              <Text style={styles.liveBadgeText}>LIVE</Text>
-            </View>
             {cat && (
               <View style={[styles.catOverlayBadge, { backgroundColor: cat.bg }]}>
                 <Text style={styles.catOverlayText}>{cat.label.toUpperCase()}</Text>
@@ -165,13 +172,19 @@ export default function AuctionItemDetailScreen({ navigation, route }) {
               onPress={() => scrollToSlide(i)}
               activeOpacity={0.8}
             >
-              <LinearGradient
-                colors={Array.isArray(slide) ? slide : ['#0FA3B1', '#81DC5A']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <MaterialIcons name="image" size={20} color="rgba(255,255,255,0.5)" />
+              {Array.isArray(slide) ? (
+                <>
+                  <LinearGradient
+                    colors={slide}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <MaterialIcons name="image" size={20} color="rgba(255,255,255,0.5)" />
+                </>
+              ) : (
+                <Image source={{ uri: imageUrl(slide) }} style={styles.thumbImage} resizeMode="cover" />
+              )}
             </TouchableOpacity>
           ))}
           <View style={styles.thumbAdd}>
@@ -274,6 +287,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  galleryImage: {
+    width: '100%',
+    height: '100%',
+  },
 
   // Overlay badges
   overlayBadges: {
@@ -282,27 +299,6 @@ const styles = StyleSheet.create({
     right: spacing.xl,
     gap: spacing.sm,
     alignItems: 'flex-end',
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(248,249,250,0.9)',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: 9999,
-  },
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.error,
-  },
-  liveBadgeText: {
-    fontSize: 10,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.textPrimary,
-    letterSpacing: 1.5,
   },
   catOverlayBadge: {
     paddingHorizontal: spacing.md,
@@ -348,6 +344,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: 'transparent',
+  },
+  thumbImage: {
+    width: '100%',
+    height: '100%',
   },
   thumbActive: {
     borderColor: colors.primary,

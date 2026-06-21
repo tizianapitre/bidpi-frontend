@@ -66,7 +66,7 @@ export default function ProfileScreen({ navigation }) {
 
   useEffect(() => {
     if (!isAuthenticated) {
-      navigation.getParent()?.navigate('Login');
+      navigation.getParent()?.navigate('Auth');
       return;
     }
 
@@ -85,7 +85,7 @@ export default function ProfileScreen({ navigation }) {
     await logout();
     navigation.getParent()?.reset({
       index: 0,
-      routes: [{ name: 'Login' }],
+      routes: [{ name: 'Auth' }],
     });
   };
 

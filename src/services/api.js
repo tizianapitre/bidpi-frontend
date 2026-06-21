@@ -22,7 +22,12 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
-    const message = error.response?.data?.message || error.message;
+    const requestUrl = `${error.config?.baseURL || ''}${error.config?.url || ''}`;
+    const message =
+      error.response?.data?.message ||
+      (status === 404
+        ? `No se encontró el endpoint: ${requestUrl}`
+        : error.message);
     return Promise.reject({ status, message, raw: error });
   }
 );

@@ -33,6 +33,13 @@ const TONE_STYLES = {
     confirmBg: colors.primaryContainer,
     confirmText: colors.white,
   },
+  warning: {
+    icon: 'warning-amber',
+    iconColor: '#B45309',
+    iconBg: '#FEF3C7',
+    confirmBg: '#B45309',
+    confirmText: colors.white,
+  },
 };
 
 export default function AppConfirmDialog({

@@ -12,7 +12,7 @@ export default function AppNavigator() {
     <NavigationContainer>
       <Root.Navigator screenOptions={{ headerShown: false }}>
         <Root.Screen name="Splash" component={SplashScreen} />
-        <Root.Screen name="Login" component={AuthNavigator} />
+        <Root.Screen name="Auth" component={AuthNavigator} />
         <Root.Screen name="Main" component={MainNavigator} />
       </Root.Navigator>
     </NavigationContainer>

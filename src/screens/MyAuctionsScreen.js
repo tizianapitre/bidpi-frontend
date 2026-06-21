@@ -3,6 +3,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -58,6 +60,7 @@ const formatMoney = (value) => {
 export default function MyAuctionsScreen({ navigation }) {
   const [registeredAuctions, setRegisteredAuctions] = useState([]);
   const [history, setHistory] = useState(null);
+  const [selectedHistoryAuction, setSelectedHistoryAuction] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -92,6 +95,9 @@ export default function MyAuctionsScreen({ navigation }) {
 
   const liveCount = orderedAuctions.filter(isLiveAuction).length;
   const wonItems = history?.itemsGanados || [];
+  const metrics = history?.metricas || {};
+  const historyAuctions = history?.subastas || [];
+  const categoryMetrics = metrics?.categorias || [];
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -150,21 +156,6 @@ export default function MyAuctionsScreen({ navigation }) {
           </View>
         )}
 
-        <View style={styles.metricsRow}>
-          <MetricCard
-            label="Participaciones"
-            value={history?.cantidadAsistidas ?? 0}
-            icon="confirmation-number"
-            color={colors.primaryContainer}
-          />
-          <MetricCard
-            label="Victorias"
-            value={history?.cantidadGanadas ?? 0}
-            icon="emoji-events"
-            color="#246D00"
-          />
-        </View>
-
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Subastas Registradas</Text>
           {liveCount > 0 && (
@@ -193,7 +184,93 @@ export default function MyAuctionsScreen({ navigation }) {
           </View>
         )}
 
-        <View style={[styles.sectionHeader, styles.historyHeader]}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Estadisticas generales</Text>
+        </View>
+
+        <View style={styles.metricsRow}>
+          <MetricCard
+            label="Participaciones"
+            value={history?.cantidadAsistidas ?? 0}
+            icon="confirmation-number"
+            color={colors.primaryContainer}
+          />
+          <MetricCard
+            label="Victorias"
+            value={history?.cantidadGanadas ?? 0}
+            icon="emoji-events"
+            color="#246D00"
+          />
+        </View>
+        <View style={styles.metricsRowCompact}>
+          <MetricCard
+            label="Ofertado"
+            value={formatMoney(metrics.importeTotalOfertado)}
+            icon="trending-up"
+            color="#5948CE"
+          />
+          <MetricCard
+            label="Pagado"
+            value={formatMoney(metrics.importeTotalPagado)}
+            icon="payments"
+            color="#0F7A6B"
+          />
+        </View>
+        <View style={styles.metricsRowCompact}>
+          <MetricCard
+            label="Pujas"
+            value={metrics.cantidadPujas ?? 0}
+            icon="local-offer"
+            color="#B45309"
+          />
+          <MetricCard
+            label="Items pujados"
+            value={metrics.cantidadItemsPujados ?? 0}
+            icon="inventory-2"
+            color={colors.primaryContainer}
+          />
+        </View>
+
+        {categoryMetrics.length > 0 && (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Metricas por Categoria</Text>
+            </View>
+            <View style={styles.categoryMetricsBox}>
+              {categoryMetrics.map((category, index) => (
+                <CategoryMetricRow
+                  key={`${category.categoria}-${index}`}
+                  category={category}
+                  isLast={index === categoryMetrics.length - 1}
+                />
+              ))}
+            </View>
+          </>
+        )}
+
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Historial de Participacion</Text>
+        </View>
+
+        {historyAuctions.length === 0 ? (
+          <EmptyState
+            icon="history"
+            title="Todavia no participaste en subastas"
+            message="Cuando tengas participaciones, vas a poder revisar aca tus pujas por item."
+          />
+        ) : (
+          <View style={styles.participationList}>
+            {historyAuctions.map((auction) => (
+              <ParticipationAuctionCard
+                key={`${auction.subastaId}-${auction.fecha}`}
+                auction={auction}
+                onPress={() => setSelectedHistoryAuction(auction)}
+              />
+            ))}
+          </View>
+        )}
+
+        <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Items Ganados</Text>
         </View>
 
@@ -216,6 +293,12 @@ export default function MyAuctionsScreen({ navigation }) {
         )}
       </ScrollView>
 
+      <AuctionHistoryModal
+        auction={selectedHistoryAuction}
+        visible={!!selectedHistoryAuction}
+        onClose={() => setSelectedHistoryAuction(null)}
+      />
+
       <BottomNavBar navigation={navigation} activeTab="subastas" />
     </SafeAreaView>
   );
@@ -228,7 +311,9 @@ function MetricCard({ label, value, icon, color }) {
         <MaterialIcons name={icon} size={20} color={color} />
       </View>
       <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={[styles.metricValue, { color }]}>{value}</Text>
+      <Text style={[styles.metricValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -301,6 +386,55 @@ function Meta({ label, value }) {
   );
 }
 
+function CategoryMetricRow({ category, isLast }) {
+  return (
+    <View style={[styles.categoryMetricRow, isLast && styles.categoryMetricRowLast]}>
+      <View style={styles.categoryMetricLeft}>
+        <View style={styles.categoryIcon}>
+          <MaterialIcons name="category" size={18} color={colors.primaryContainer} />
+        </View>
+        <View>
+          <Text style={styles.categoryTitle}>{formatCategory(category.categoria)}</Text>
+          <Text style={styles.categorySubtitle}>
+            {category.participaciones} participaciones - {category.victorias} victorias
+          </Text>
+        </View>
+      </View>
+      <View style={styles.categoryAmounts}>
+        <Text style={styles.categoryAmount}>{formatMoney(category.importeOfertado)}</Text>
+        <Text style={styles.categoryPaid}>{formatMoney(category.importePagado)} pagado</Text>
+      </View>
+    </View>
+  );
+}
+
+function ParticipationAuctionCard({ auction, onPress }) {
+  const itemsWon = auction.cantidadItemsGanados || 0;
+
+  return (
+    <TouchableOpacity style={styles.participationCard} onPress={onPress} activeOpacity={0.84}>
+      <View style={styles.participationTop}>
+        <View>
+          <Text style={styles.participationTitle}>Subasta #{auction.subastaId}</Text>
+          <Text style={styles.participationSubtitle}>
+            {formatDate(auction.fecha)} - {formatCategory(auction.categoria)}
+          </Text>
+        </View>
+        <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} />
+      </View>
+      <View style={styles.participationStats}>
+        <Meta label="Pujas" value={auction.cantidadPujas ?? 0} />
+        <Meta label="Items" value={auction.cantidadItemsPujados ?? 0} />
+        <Meta label="Ganados" value={itemsWon} />
+      </View>
+      <View style={styles.participationAmounts}>
+        <Text style={styles.participationAmountText}>Ofertado {formatMoney(auction.importeOfertado)}</Text>
+        <Text style={styles.participationPaidText}>Pagado {formatMoney(auction.importePagado)}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 function HistoryRow({ item, isLast }) {
   return (
     <View style={[styles.historyRow, isLast && styles.historyRowLast]}>
@@ -319,6 +453,88 @@ function HistoryRow({ item, isLast }) {
     </View>
   );
 }
+
+function AuctionHistoryModal({ auction, visible, onClose }) {
+  if (!auction) return null;
+
+  const items = auction.items || [];
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.modalSheet}>
+          <View style={styles.modalHeader}>
+            <View>
+              <Text style={styles.modalTitle}>Subasta #{auction.subastaId}</Text>
+              <Text style={styles.modalSubtitle}>
+                {formatDate(auction.fecha)} - {formatCategory(auction.categoria)}
+              </Text>
+            </View>
+            <TouchableOpacity style={styles.modalCloseBtn} onPress={onClose} activeOpacity={0.75}>
+              <MaterialIcons name="close" size={20} color={colors.textMuted} />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
+            {items.length === 0 ? (
+              <View style={styles.modalEmpty}>
+                <MaterialIcons name="gavel" size={30} color={colors.textMuted} />
+                <Text style={styles.modalEmptyText}>No registraste pujas en esta subasta.</Text>
+              </View>
+            ) : (
+              items.map((item) => (
+                <View key={item.itemCatalogoId} style={styles.itemHistoryBlock}>
+                  <View style={styles.itemHistoryHeader}>
+                    <View style={styles.itemHistoryTitleWrap}>
+                      <Text style={styles.itemHistoryTitle} numberOfLines={1}>
+                        {item.nombreItem || `Item #${item.itemCatalogoId}`}
+                      </Text>
+                      <Text style={styles.itemHistoryBase}>Base {formatMoney(item.precioBase)}</Text>
+                    </View>
+                    {item.ganador && (
+                      <View style={styles.winnerBadge}>
+                        <MaterialIcons name="emoji-events" size={13} color="#246D00" />
+                        <Text style={styles.winnerText}>Ganado</Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {(item.pujas || []).map((bid, index) => (
+                    <View
+                      key={bid.pujoId}
+                      style={[styles.modalBidRow, index === item.pujas.length - 1 && styles.modalBidRowLast]}
+                    >
+                      <View>
+                        <Text style={styles.modalBidAmount}>{formatMoney(bid.importe)}</Text>
+                        <Text style={styles.modalBidMeta}>
+                          {bid.ganador?.toLowerCase() === 'si' ? 'Puja ganadora' : 'Puja registrada'}
+                        </Text>
+                      </View>
+                      <Text style={styles.modalBidDate}>{formatBidDate(bid.fechaHora)}</Text>
+                    </View>
+                  ))}
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const formatBidDate = (value) => {
+  if (!value) return '--:--';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '--:--';
+  return date.toLocaleString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
 
 function EmptyState({ icon, title, message }) {
   return (
@@ -413,6 +629,12 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
   },
+  metricsRowCompact: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xxl,
+    paddingBottom: spacing.md,
+  },
   metricCard: {
     flex: 1,
     backgroundColor: colors.white,
@@ -442,15 +664,73 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSize2XL,
     fontWeight: typography.fontWeightExtraBold,
   },
+  categoryMetricsBox: {
+    marginHorizontal: spacing.xxl,
+    marginBottom: spacing.xl,
+    borderRadius: radii.lg,
+    backgroundColor: colors.white,
+    paddingHorizontal: spacing.lg,
+    ...shadows.sm,
+  },
+  categoryMetricRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  categoryMetricRowLast: {
+    borderBottomWidth: 0,
+  },
+  categoryMetricLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  categoryIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.md,
+    backgroundColor: 'rgba(15,163,177,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryTitle: {
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  categorySubtitle: {
+    marginTop: 2,
+    fontSize: typography.fontSizeXS,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeightMedium,
+  },
+  categoryAmounts: {
+    alignItems: 'flex-end',
+  },
+  categoryAmount: {
+    fontSize: typography.fontSizeSM,
+    color: colors.textPrimary,
+    fontWeight: typography.fontWeightExtraBold,
+  },
+  categoryPaid: {
+    marginTop: 2,
+    fontSize: 10,
+    color: colors.primaryContainer,
+    fontWeight: typography.fontWeightExtraBold,
+    textTransform: 'uppercase',
+  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.xxl,
-    marginBottom: spacing.md,
-  },
-  historyHeader: {
     marginTop: spacing.xxl,
+    marginBottom: spacing.md,
   },
   sectionTitle: {
     fontSize: typography.fontSizeLG,
@@ -481,6 +761,64 @@ const styles = StyleSheet.create({
   auctionList: {
     gap: spacing.md,
     paddingHorizontal: spacing.xxl,
+  },
+  participationList: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.xxl,
+  },
+  participationCard: {
+    backgroundColor: colors.white,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadows.sm,
+  },
+  participationTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  participationTitle: {
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  participationSubtitle: {
+    marginTop: 2,
+    fontSize: typography.fontSizeSM,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeightMedium,
+  },
+  participationStats: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  participationAmounts: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    marginTop: spacing.md,
+  },
+  participationAmountText: {
+    flex: 1,
+    fontSize: typography.fontSizeXS,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeightExtraBold,
+    textTransform: 'uppercase',
+  },
+  participationPaidText: {
+    flex: 1,
+    fontSize: typography.fontSizeXS,
+    color: colors.primaryContainer,
+    fontWeight: typography.fontWeightExtraBold,
+    textAlign: 'right',
+    textTransform: 'uppercase',
   },
   auctionCard: {
     backgroundColor: colors.white,
@@ -684,5 +1022,135 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(25,28,29,0.42)',
+  },
+  modalSheet: {
+    maxHeight: '82%',
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radii.xl,
+    borderTopRightRadius: radii.xl,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.lg,
+    ...shadows.lg,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xxl,
+    paddingBottom: spacing.lg,
+  },
+  modalTitle: {
+    fontSize: typography.fontSizeLG,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  modalSubtitle: {
+    marginTop: 2,
+    fontSize: typography.fontSizeSM,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeightMedium,
+  },
+  modalCloseBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalScroll: {
+    paddingHorizontal: spacing.xxl,
+  },
+  modalEmpty: {
+    alignItems: 'center',
+    padding: spacing.xxl,
+    borderRadius: radii.lg,
+    backgroundColor: colors.white,
+  },
+  modalEmptyText: {
+    marginTop: spacing.md,
+    color: colors.textSecondary,
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightMedium,
+    textAlign: 'center',
+  },
+  itemHistoryBlock: {
+    marginBottom: spacing.md,
+    borderRadius: radii.lg,
+    backgroundColor: colors.white,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    ...shadows.sm,
+  },
+  itemHistoryHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  itemHistoryTitleWrap: {
+    flex: 1,
+  },
+  itemHistoryTitle: {
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  itemHistoryBase: {
+    marginTop: 2,
+    fontSize: typography.fontSizeXS,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeightMedium,
+  },
+  winnerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.full,
+    backgroundColor: 'rgba(36,109,0,0.1)',
+  },
+  winnerText: {
+    fontSize: 10,
+    color: '#246D00',
+    fontWeight: typography.fontWeightExtraBold,
+    textTransform: 'uppercase',
+  },
+  modalBidRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  modalBidRowLast: {
+    borderBottomWidth: 0,
+  },
+  modalBidAmount: {
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  modalBidMeta: {
+    marginTop: 2,
+    fontSize: typography.fontSizeXS,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeightMedium,
+  },
+  modalBidDate: {
+    fontSize: typography.fontSizeXS,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeightBold,
   },
 });

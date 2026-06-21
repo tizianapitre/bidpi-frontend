@@ -16,7 +16,34 @@ import BottomNavBar from '../components/BottomNavBar';
 import { getPenalties } from '../services/penaltyService';
 import { colors, spacing, typography } from '../theme';
 
-// Convierte un objeto del backend (PenaltyResponse) al formato interno que usa PenaltyCard.
+// ─── Constantes ───────────────────────────────────────────────────────────────
+
+const ESTADO_LABELS = {
+  PENDIENTE:         'Pendiente',
+  PAGADA:            'Pagada',
+  DERIVADA_JUSTICIA: 'Derivada a la Justicia',
+};
+
+const TABS = [
+  { key: 'activas',  label: 'Activas' },
+  { key: 'pagadas',  label: 'Pagadas' },
+  { key: 'vencidas', label: 'Vencidas' },
+];
+
+const EMPTY_MESSAGES = {
+  activas:  'No tenés multas activas',
+  pagadas:  'No tenés multas pagadas',
+  vencidas: 'No tenés multas vencidas',
+};
+
+const RECORDS_LABELS = {
+  activas:  'Activas',
+  pagadas:  'Pagadas',
+  vencidas: 'Vencidas',
+};
+
+// ─── Normalización ────────────────────────────────────────────────────────────
+
 const normalizeApiPenalty = (raw) => ({
   id:          raw.id,
   tipo:        raw.motivo ?? 'Sin motivo',
@@ -28,6 +55,8 @@ const normalizeApiPenalty = (raw) => ({
   compraId:    raw.compraId ?? null,
 });
 
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
 const formatDate = (dateStr) => {
   if (!dateStr) return '—';
   const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -38,11 +67,14 @@ const formatDate = (dateStr) => {
 const formatAmount = (n) =>
   n != null ? n.toLocaleString('es-AR') : '—';
 
+// ─── Pantalla principal ───────────────────────────────────────────────────────
+
 export default function PenaltiesScreen({ navigation }) {
   const [penalties, setPenalties]   = useState([]);
   const [loading, setLoading]       = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hasError, setHasError]     = useState(false);
+  const [selectedTab, setSelectedTab] = useState('activas');
 
   const load = useCallback(async () => {
     try {
@@ -64,8 +96,22 @@ export default function PenaltiesScreen({ navigation }) {
 
   const onRefresh = () => { setRefreshing(true); load(); };
 
-  const pendientes = penalties.filter((p) => String(p.estado).toUpperCase() === 'PENDIENTE');
-  const totalPendiente = pendientes.reduce((acc, p) => acc + (p.monto ?? 0), 0);
+  // ── Clasificación por estado ────────────────────────────────────────────────
+  const activePenalties  = penalties.filter((p) => p.estado === 'PENDIENTE');
+  const paidPenalties    = penalties.filter((p) => p.estado === 'PAGADA');
+  const expiredPenalties = penalties.filter((p) => p.estado === 'DERIVADA_JUSTICIA');
+  const totalPendiente   = activePenalties.reduce((acc, p) => acc + (p.monto ?? 0), 0);
+
+  const displayedPenalties =
+    selectedTab === 'activas'  ? activePenalties  :
+    selectedTab === 'pagadas'  ? paidPenalties    :
+    expiredPenalties;
+
+  const counts = {
+    activas:  activePenalties.length,
+    pagadas:  paidPenalties.length,
+    vencidas: expiredPenalties.length,
+  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -98,13 +144,14 @@ export default function PenaltiesScreen({ navigation }) {
               </View>
             </View>
             <View style={styles.summaryRight}>
-              {pendientes.length > 0 && (
+              {activePenalties.length > 0 && (
                 <View style={styles.urgentBadge}>
                   <Text style={styles.urgentBadgeText}>Urgente</Text>
                 </View>
               )}
               <Text style={styles.summaryCount}>
-                {pendientes.length} {pendientes.length === 1 ? 'MULTA PENDIENTE' : 'MULTAS PENDIENTES'}
+                {activePenalties.length}{' '}
+                {activePenalties.length === 1 ? 'MULTA PENDIENTE' : 'MULTAS PENDIENTES'}
               </Text>
             </View>
           </View>
@@ -118,11 +165,15 @@ export default function PenaltiesScreen({ navigation }) {
           </View>
         )}
 
-        {/* Registros */}
+        {/* Tabs + Registros */}
         <View style={styles.recordsSection}>
+          {/* Tab bar */}
+          <TabBar selectedTab={selectedTab} onSelect={setSelectedTab} counts={counts} />
+
+          {/* Encabezado de sección */}
           <View style={styles.recordsHeader}>
-            <Text style={styles.recordsLabel}>Registros Activos</Text>
-            {pendientes.length > 0 && (
+            <Text style={styles.recordsLabel}>{RECORDS_LABELS[selectedTab]}</Text>
+            {selectedTab === 'activas' && activePenalties.length > 0 && (
               <View style={styles.actionRequired}>
                 <View style={styles.actionRequiredDot} />
                 <Text style={styles.actionRequiredText}>Acción Requerida</Text>
@@ -130,6 +181,7 @@ export default function PenaltiesScreen({ navigation }) {
             )}
           </View>
 
+          {/* Contenido */}
           {loading ? (
             <ActivityIndicator
               size="large"
@@ -144,17 +196,16 @@ export default function PenaltiesScreen({ navigation }) {
               <Text style={styles.emptyTitle}>No se pudo cargar</Text>
               <Text style={styles.emptySubtitle}>Verificá tu conexión y deslizá para reintentar.</Text>
             </View>
-          ) : penalties.length === 0 ? (
+          ) : displayedPenalties.length === 0 ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIconCircle}>
                 <MaterialIcons name="check-circle" size={28} color={colors.primaryContainer} />
               </View>
-              <Text style={styles.emptyTitle}>Sin multas pendientes</Text>
-              <Text style={styles.emptySubtitle}>Tu cuenta está al día.</Text>
+              <Text style={styles.emptyTitle}>{EMPTY_MESSAGES[selectedTab]}</Text>
             </View>
           ) : (
             <View style={styles.cardList}>
-              {penalties.map((item) => (
+              {displayedPenalties.map((item) => (
                 <PenaltyCard
                   key={String(item.id)}
                   item={item}
@@ -186,16 +237,44 @@ export default function PenaltiesScreen({ navigation }) {
   );
 }
 
-const ESTADO_LABELS = {
-  PENDIENTE:         'Pendiente',
-  PAGADA:            'Pagada',
-  DERIVADA_JUSTICIA: 'Derivada a la Justicia',
-};
+// ─── TabBar ───────────────────────────────────────────────────────────────────
+
+function TabBar({ selectedTab, onSelect, counts }) {
+  return (
+    <View style={tabStyles.container}>
+      {TABS.map(({ key, label }) => {
+        const active = selectedTab === key;
+        const count  = counts[key];
+        return (
+          <TouchableOpacity
+            key={key}
+            style={[tabStyles.tab, active && tabStyles.tabActive]}
+            onPress={() => onSelect(key)}
+            activeOpacity={0.75}
+          >
+            <Text style={[tabStyles.label, active && tabStyles.labelActive]}>
+              {label}
+            </Text>
+            {count > 0 && (
+              <View style={[tabStyles.badge, active && tabStyles.badgeActive]}>
+                <Text style={[tabStyles.badgeText, active && tabStyles.badgeTextActive]}>
+                  {count}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+// ─── PenaltyCard ──────────────────────────────────────────────────────────────
 
 function PenaltyCard({ item, onPay, onDetail }) {
-  const estado     = String(item.estado ?? '').toUpperCase();
-  const isPending  = estado === 'PENDIENTE';
-  const isDerived  = estado === 'DERIVADA_JUSTICIA';
+  const estado      = String(item.estado ?? '').toUpperCase();
+  const isPending   = estado === 'PENDIENTE';
+  const isDerived   = estado === 'DERIVADA_JUSTICIA';
   const estadoLabel = ESTADO_LABELS[estado] ?? item.estado ?? '—';
 
   return (
@@ -237,14 +316,10 @@ function PenaltyCard({ item, onPay, onDetail }) {
             </TouchableOpacity>
           )}
           {!isPending && (
-            <View style={[
-              cardStyles.paidBadge,
-              isDerived && cardStyles.derivedBadge,
-            ]}>
-              <Text style={[
-                cardStyles.paidBadgeText,
-                isDerived && cardStyles.derivedBadgeText,
-              ]}>{estadoLabel}</Text>
+            <View style={[cardStyles.paidBadge, isDerived && cardStyles.derivedBadge]}>
+              <Text style={[cardStyles.paidBadgeText, isDerived && cardStyles.derivedBadgeText]}>
+                {estadoLabel}
+              </Text>
             </View>
           )}
         </View>
@@ -265,7 +340,72 @@ function PenaltyCard({ item, onPay, onDetail }) {
   );
 }
 
-// Estilos de la card como objeto separado para claridad
+// ─── Estilos del TabBar ───────────────────────────────────────────────────────
+
+const tabStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    backgroundColor: colors.inputBg,
+    borderRadius: 14,
+    padding: 4,
+    marginBottom: spacing.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
+    borderRadius: 11,
+  },
+  tabActive: {
+    backgroundColor: colors.primaryContainer,
+    shadowColor: colors.primaryContainer,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  label: {
+    fontSize: 11,
+    fontWeight: typography.fontWeightSemiBold,
+    color: colors.textMuted,
+    letterSpacing: 0.2,
+  },
+  labelActive: {
+    color: '#fff',
+    fontWeight: typography.fontWeightExtraBold,
+  },
+  badge: {
+    backgroundColor: colors.border,
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeActive: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+  },
+  badgeText: {
+    fontSize: 9,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textMuted,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+  badgeTextActive: {
+    color: '#fff',
+  },
+});
+
+// ─── Estilos de la card ───────────────────────────────────────────────────────
+
 const cardStyles = StyleSheet.create({
   card: {
     backgroundColor: colors.inputBg,
@@ -409,6 +549,8 @@ const cardStyles = StyleSheet.create({
     textTransform: 'uppercase',
   },
 });
+
+// ─── Estilos principales ──────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },

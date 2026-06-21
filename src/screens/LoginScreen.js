@@ -53,7 +53,7 @@ export default function LoginScreen({ navigation }) {
         err.status === 401
           ? 'Email o contraseña incorrectos.'
           : isNetworkIssue
-          ? 'No se pudo conectar con el servidor. Verificá que el backend esté corriendo y que el celular esté en la misma red WiFi.'
+          ? 'Verificá tu conexión.'
           : err.message || 'Error al iniciar sesión. Intentá de nuevo.';
 
       setSubmitError(msg);

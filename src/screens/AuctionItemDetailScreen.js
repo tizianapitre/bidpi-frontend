@@ -187,9 +187,6 @@ export default function AuctionItemDetailScreen({ navigation, route }) {
               )}
             </TouchableOpacity>
           ))}
-          <View style={styles.thumbAdd}>
-            <MaterialIcons name="add-a-photo" size={20} color={colors.textMuted} />
-          </View>
         </ScrollView>
 
         {/* Identidad del lote */}
@@ -351,16 +348,6 @@ const styles = StyleSheet.create({
   },
   thumbActive: {
     borderColor: colors.primary,
-  },
-  thumbAdd: {
-    width: 64,
-    height: 64,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.border,
   },
 
   // Identidad

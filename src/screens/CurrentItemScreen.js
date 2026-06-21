@@ -601,12 +601,12 @@ export default function CurrentItemScreen({ navigation, route }) {
 
       <AppConfirmDialog
         visible={abandonNotice}
-        title="¿Abandonar definitivamente?"
-        message="No podrás volver a ingresar a esta subasta. Tu sesión quedará liberada para que puedas unirte a otra subasta en vivo."
+        title="¿Estás seguro de que quieres salir?"
+        message="No podrás volver a participar en esta subasta. Si ingresas nuevamente, entrarás como espectador."
         iconName="logout"
         tone="danger"
-        cancelLabel="Seguir en la sala"
-        confirmLabel="Abandonar definitivamente"
+        cancelLabel="No"
+        confirmLabel="Sí, salir"
         loading={leaving}
         stackActions
         onCancel={() => {

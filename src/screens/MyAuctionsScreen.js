@@ -28,7 +28,8 @@ const getStatus = (auction) => {
 };
 
 const isAbandonedAuction = (auction) => auction?.abandonoDefinitivo === true;
-const isLiveAuction = (auction) => getStatus(auction) === 'EN_VIVO' && !isAbandonedAuction(auction);
+const hasLiveStatus = (auction) => getStatus(auction) === 'EN_VIVO';
+const isLiveAuction = (auction) => hasLiveStatus(auction) && !isAbandonedAuction(auction);
 
 const formatDate = (value) => {
   if (!value) return '--';
@@ -85,7 +86,7 @@ export default function MyAuctionsScreen({ navigation }) {
   );
 
   const orderedAuctions = useMemo(
-    () => [...registeredAuctions].sort((a, b) => Number(isLiveAuction(b)) - Number(isLiveAuction(a))),
+    () => [...registeredAuctions].sort((a, b) => Number(hasLiveStatus(b)) - Number(hasLiveStatus(a))),
     [registeredAuctions]
   );
 
@@ -98,10 +99,11 @@ export default function MyAuctionsScreen({ navigation }) {
   };
 
   const handleJoin = (auction) => {
-    if (!isLiveAuction(auction)) return;
+    if (!hasLiveStatus(auction)) return;
     navigation.navigate('CurrentItem', {
       auctionId: auction.subastaId,
       auction,
+      spectator: isAbandonedAuction(auction),
     });
   };
 
@@ -234,10 +236,12 @@ function MetricCard({ label, value, icon, color }) {
 function RegisteredAuctionCard({ auction, onJoin }) {
   const status = getStatus(auction);
   const abandoned = isAbandonedAuction(auction);
-  const live = status === 'EN_VIVO' && !abandoned;
+  const liveStatus = status === 'EN_VIVO';
+  const live = liveStatus && !abandoned;
   const statusLabel = abandoned
     ? 'Abandonada'
     : STATUS_LABELS[status] || auction.estadoOnline || auction.estado || 'Registrada';
+  const actionLabel = abandoned && liveStatus ? 'Ver como espectador' : live ? 'Unirse' : 'Registrada';
 
   return (
     <View style={[styles.auctionCard, live && styles.liveAuctionCard]}>
@@ -274,13 +278,13 @@ function RegisteredAuctionCard({ auction, onJoin }) {
           <Text style={styles.footerValue}>{formatCategory(auction.categoria)}</Text>
         </View>
         <TouchableOpacity
-          style={[styles.joinBtn, !live && styles.joinBtnDisabled]}
+          style={[styles.joinBtn, !liveStatus && styles.joinBtnDisabled]}
           onPress={onJoin}
-          disabled={!live}
+          disabled={!liveStatus}
           activeOpacity={0.85}
         >
-          <Text style={[styles.joinBtnText, !live && styles.joinBtnTextDisabled]}>
-            {abandoned ? 'Abandonada' : live ? 'Unirse' : 'Registrada'}
+          <Text style={[styles.joinBtnText, !liveStatus && styles.joinBtnTextDisabled]}>
+            {actionLabel}
           </Text>
         </TouchableOpacity>
       </View>
@@ -590,12 +594,13 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeightExtraBold,
   },
   joinBtn: {
-    minWidth: 104,
+    minWidth: 152,
     height: 38,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.md,
     backgroundColor: '#246D00',
+    paddingHorizontal: spacing.md,
   },
   joinBtnDisabled: {
     backgroundColor: colors.surfaceContainer,

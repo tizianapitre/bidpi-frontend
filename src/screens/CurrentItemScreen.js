@@ -16,7 +16,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import AppConfirmDialog from '../components/AppConfirmDialog';
 import {
@@ -349,11 +348,6 @@ export default function CurrentItemScreen({ navigation, route }) {
     setAbandonNotice(true);
   };
 
-  const leaveTemporarily = () => {
-    allowLeaveRef.current = true;
-    navigation.goBack();
-  };
-
   const onImageScroll = (event) => {
     const nextIndex = Math.round(event.nativeEvent.contentOffset.x / imageWidth);
     setImageIndex(nextIndex);
@@ -362,7 +356,7 @@ export default function CurrentItemScreen({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <BackHeader onBack={leaveTemporarily} />
+        <BidpiHeader />
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primaryContainer} />
           <Text style={styles.loadingText}>Conectando a la subasta...</Text>
@@ -373,7 +367,7 @@ export default function CurrentItemScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <BackHeader onBack={leaveTemporarily} />
+      <BidpiHeader />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -689,12 +683,41 @@ function BidRow({ bid, active }) {
   );
 }
 
+function BidpiHeader() {
+  return (
+    <View style={styles.header}>
+      <View style={styles.headerSpacer} />
+      <Text style={styles.headerLogo}>bidpi</Text>
+      <View style={styles.headerSpacer} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
   },
   flex: { flex: 1 },
+  header: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xxl,
+    backgroundColor: colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  headerSpacer: {
+    width: 40,
+    height: 40,
+  },
+  headerLogo: {
+    fontSize: 22,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.primaryContainer,
+  },
   centered: {
     flex: 1,
     alignItems: 'center',

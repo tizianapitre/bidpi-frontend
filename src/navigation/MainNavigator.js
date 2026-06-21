@@ -36,7 +36,7 @@ export default function MainNavigator() {
       <Stack.Screen name="NotificationDetail" component={NotificationDetailScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AuctionDetail"     component={AuctionDetailScreen}    options={{ headerShown: false }} />
       <Stack.Screen name="AuctionItemDetail" component={AuctionItemDetailScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="CurrentItem"       component={CurrentItemScreen}      options={{ title: 'Sala de pujas' }} />
+      <Stack.Screen name="CurrentItem"       component={CurrentItemScreen}      options={{ headerShown: false }} />
       <Stack.Screen name="Profile"           component={ProfileScreen}          options={{ headerShown: false }} />
       <Stack.Screen name="Penalties"         component={PenaltiesScreen}        options={{ headerShown: false }} />
       <Stack.Screen name="PenaltyDetail"     component={PenaltyDetailScreen}    options={{ headerShown: false }} />

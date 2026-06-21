@@ -222,6 +222,13 @@ export default function AuctionItemDetailScreen({ navigation, route }) {
               {item?.artista ?? item?.fabricante ?? '—'}
             </Text>
           </View>
+          {item?.duenioNombre ? (
+            <View style={styles.bentoCard}>
+              <MaterialIcons name="person" size={22} color={colors.primary} style={styles.bentoIcon} />
+              <Text style={styles.bentoLabel}>Dueño actual</Text>
+              <Text style={styles.bentoValue} numberOfLines={2}>{item.duenioNombre}</Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Descripción */}

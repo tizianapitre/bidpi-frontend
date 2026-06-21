@@ -8,4 +8,4 @@
 //
 // IP actual detectada: 192.168.0.94
 
-export const API_BASE_URL = 'https://talisman-hunter-basics.ngrok-free.dev';
+export const API_BASE_URL = 'http://192.168.0.94:8080';

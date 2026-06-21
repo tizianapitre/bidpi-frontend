@@ -66,20 +66,25 @@ export default function MyAuctionsScreen({ navigation }) {
   const [error, setError] = useState(null);
 
   const loadData = useCallback(async () => {
-    try {
-      setError(null);
-      const [registeredData, historyData] = await Promise.all([
-        getMyRegisteredAuctions(),
-        getMyAuctionHistory(),
-      ]);
+    setError(null);
+    const [registeredResult, historyResult] = await Promise.allSettled([
+      getMyRegisteredAuctions(),
+      getMyAuctionHistory(),
+    ]);
+
+    if (registeredResult.status === 'fulfilled') {
+      const registeredData = registeredResult.value;
       setRegisteredAuctions(Array.isArray(registeredData) ? registeredData : []);
-      setHistory(historyData || null);
-    } catch (requestError) {
-      setError(requestError?.message || 'No se pudieron cargar tus subastas');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
     }
+    if (historyResult.status === 'fulfilled') {
+      setHistory(historyResult.value || null);
+    }
+    if (registeredResult.status === 'rejected' && historyResult.status === 'rejected') {
+      setError(registeredResult.reason?.message || 'No se pudieron cargar tus subastas');
+    }
+
+    setLoading(false);
+    setRefreshing(false);
   }, []);
 
   useFocusEffect(

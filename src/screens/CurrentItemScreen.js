@@ -1,10 +1,12 @@
 import { MaterialIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   RefreshControl,
   ScrollView,
@@ -33,6 +35,7 @@ import { API_BASE_URL } from '../config';
 import { colors, radii, shadows, spacing, typography } from '../theme';
 
 const POLL_INTERVAL_MS = 3000;
+const LIVE_STREAM_URL = 'https://www.youtube.com/watch?v=_3Rk2IhXk9c';
 
 const formatMoney = (value) => {
   if (value === null || value === undefined) return '$ --';
@@ -353,6 +356,14 @@ export default function CurrentItemScreen({ navigation, route }) {
     setImageIndex(nextIndex);
   };
 
+  const openLiveStream = async () => {
+    try {
+      await Linking.openURL(LIVE_STREAM_URL);
+    } catch {
+      Alert.alert('No se pudo abrir la transmisión', 'Intentá nuevamente en unos segundos.');
+    }
+  };
+
   if (loading) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -368,6 +379,24 @@ export default function CurrentItemScreen({ navigation, route }) {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <BidpiHeader />
+
+      <TouchableOpacity
+        style={styles.liveStreamButton}
+        onPress={openLiveStream}
+        activeOpacity={0.88}
+        accessibilityRole="link"
+      >
+        <LinearGradient
+          colors={['#0FA3B1', '#81DC5A']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.liveStreamGradient}
+        >
+          <MaterialIcons name="play-circle-filled" size={23} color={colors.white} />
+          <Text style={styles.liveStreamButtonText}>Ver subasta en vivo</Text>
+          <MaterialIcons name="open-in-new" size={18} color={colors.white} />
+        </LinearGradient>
+      </TouchableOpacity>
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -837,6 +866,28 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     ...shadows.sm,
+  },
+  liveStreamButton: {
+    marginHorizontal: spacing.xxl,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    minHeight: 52,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+    ...shadows.sm,
+  },
+  liveStreamGradient: {
+    minHeight: 52,
+    paddingHorizontal: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  liveStreamButtonText: {
+    color: colors.white,
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightExtraBold,
   },
   priceLabel: {
     fontSize: 10,

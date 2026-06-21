@@ -28,6 +28,26 @@ export const getCurrentItem = async (auctionId) => {
   return response.data;
 };
 
+export const connectToLiveAuction = async (auctionId) => {
+  const response = await api.post(`/api/auctions/${auctionId}/live/connect`);
+  return response.data;
+};
+
+export const disconnectFromLiveAuction = async (auctionId) => {
+  const response = await api.post(`/api/auctions/${auctionId}/live/disconnect`);
+  return response.data;
+};
+
+export const checkCurrentItemEligibility = async (auctionId) => {
+  const response = await api.post(`/api/auctions/${auctionId}/current-item/eligibility`);
+  return response.data;
+};
+
+export const getBidHistory = async (auctionId, itemId) => {
+  const response = await api.get(`/api/auctions/${auctionId}/catalog/${itemId}/bids`);
+  return response.data;
+};
+
 export const getMyAuctionHistory = async () => {
   const response = await api.get('/api/me/auctions/history');
   return response.data;
@@ -44,12 +64,7 @@ export const joinAuction = async (auctionId, medioPagoId) => {
   return response.data;
 };
 
-// Endpoint POST /bid — no implementado en backend todavía
-export const placeBid = async (auctionId, { itemCatalogoId, importe, medioPagoId }) => {
-  const response = await api.post(`/api/auctions/${auctionId}/bid`, {
-    itemCatalogoId,
-    importe,
-    medioPagoId,
-  });
+export const placeBid = async (auctionId, { importe }) => {
+  const response = await api.post(`/api/auctions/${auctionId}/bids`, { importe });
   return response.data;
 };

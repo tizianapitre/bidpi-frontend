@@ -160,7 +160,7 @@ export default function MyAuctionsScreen({ navigation }) {
         </View>
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Pujas Registradas</Text>
+          <Text style={styles.sectionTitle}>Subastas Registradas</Text>
           {liveCount > 0 && (
             <View style={styles.livePill}>
               <View style={styles.liveDot} />

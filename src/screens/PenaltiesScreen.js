@@ -1,8 +1,8 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -59,17 +59,10 @@ export default function PenaltiesScreen({ navigation }) {
     }
   }, []);
 
-  useEffect(() => { load(); }, []);
+  // Refresca al montar y cada vez que el usuario vuelve desde el detalle
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const onRefresh = () => { setRefreshing(true); load(); };
-
-  const handlePay = () => {
-    Alert.alert(
-      'Pago de multas',
-      'El pago de multas estará disponible próximamente.',
-      [{ text: 'Entendido', style: 'cancel' }]
-    );
-  };
 
   const pendientes = penalties.filter((p) => String(p.estado).toUpperCase() === 'PENDIENTE');
   const totalPendiente = pendientes.reduce((acc, p) => acc + (p.monto ?? 0), 0);
@@ -165,8 +158,9 @@ export default function PenaltiesScreen({ navigation }) {
                 <PenaltyCard
                   key={String(item.id)}
                   item={item}
-                  paying={false}
-                  onPay={handlePay}
+                  onPay={() =>
+                    navigation.navigate('PenaltyDetail', { penaltyId: item.id, penalty: item })
+                  }
                   onDetail={() =>
                     navigation.navigate('PenaltyDetail', { penaltyId: item.id, penalty: item })
                   }
@@ -192,11 +186,17 @@ export default function PenaltiesScreen({ navigation }) {
   );
 }
 
-function PenaltyCard({ item, paying, onPay, onDetail }) {
-  const isPending = String(item.estado).toUpperCase() === 'PENDIENTE';
-  const estadoLabel = item.estado
-    ? item.estado.charAt(0).toUpperCase() + item.estado.slice(1).toLowerCase()
-    : '—';
+const ESTADO_LABELS = {
+  PENDIENTE:         'Pendiente',
+  PAGADA:            'Pagada',
+  DERIVADA_JUSTICIA: 'Derivada a la Justicia',
+};
+
+function PenaltyCard({ item, onPay, onDetail }) {
+  const estado     = String(item.estado ?? '').toUpperCase();
+  const isPending  = estado === 'PENDIENTE';
+  const isDerived  = estado === 'DERIVADA_JUSTICIA';
+  const estadoLabel = ESTADO_LABELS[estado] ?? item.estado ?? '—';
 
   return (
     <View style={cardStyles.card}>
@@ -229,21 +229,22 @@ function PenaltyCard({ item, paying, onPay, onDetail }) {
           </View>
           {isPending && (
             <TouchableOpacity
-              style={[cardStyles.payBtn, paying && cardStyles.payBtnDisabled]}
+              style={cardStyles.payBtn}
               onPress={onPay}
-              disabled={paying}
               activeOpacity={0.85}
             >
-              {paying ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Text style={cardStyles.payBtnText}>Pagar Ahora</Text>
-              )}
+              <Text style={cardStyles.payBtnText}>Pagar Ahora</Text>
             </TouchableOpacity>
           )}
           {!isPending && (
-            <View style={cardStyles.paidBadge}>
-              <Text style={cardStyles.paidBadgeText}>{estadoLabel}</Text>
+            <View style={[
+              cardStyles.paidBadge,
+              isDerived && cardStyles.derivedBadge,
+            ]}>
+              <Text style={[
+                cardStyles.paidBadgeText,
+                isDerived && cardStyles.derivedBadgeText,
+              ]}>{estadoLabel}</Text>
             </View>
           )}
         </View>
@@ -349,7 +350,6 @@ const cardStyles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  payBtnDisabled: { opacity: 0.6 },
   payBtnText: {
     color: '#fff',
     fontSize: 11,
@@ -369,6 +369,12 @@ const cardStyles = StyleSheet.create({
     color: '#166534',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
+  },
+  derivedBadge: {
+    backgroundColor: '#FEE2E2',
+  },
+  derivedBadgeText: {
+    color: '#991B1B',
   },
   footer: {
     flexDirection: 'row',

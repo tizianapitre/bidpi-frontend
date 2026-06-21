@@ -10,7 +10,7 @@ export const getPenalty = async (penaltyId) => {
   return response.data;
 };
 
-export const payPenalty = async (penaltyId) => {
-  const response = await api.post(`/api/me/penalties/${penaltyId}/pay`);
+export const payPenalty = async (penaltyId, paymentMethodId) => {
+  const response = await api.post(`/api/me/penalties/${penaltyId}/pay`, { paymentMethodId });
   return response.data;
 };

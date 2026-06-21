@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,7 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
 import { useAuth } from '../context/AuthContext';
-import { getAuction, getCatalog } from '../services/auctionService';
+import { getAuction, getCatalog, joinAuction } from '../services/auctionService';
+import { getPaymentMethods } from '../services/paymentMethodService';
 import { colors, spacing, typography } from '../theme';
 
 const CAT_CONFIG = {
@@ -65,6 +67,10 @@ export default function AuctionDetailScreen({ navigation, route }) {
   const [items, setItems]         = useState([]);
   const [loading, setLoading]     = useState(true);
   const [offlineMode, setOfflineMode] = useState(false);
+  const [paymentModalVisible, setPaymentModalVisible] = useState(false);
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [loadingPayments, setLoadingPayments] = useState(false);
+  const [registeringPaymentId, setRegisteringPaymentId] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,7 +102,7 @@ export default function AuctionDetailScreen({ navigation, route }) {
     return () => { cancelled = true; };
   }, [auctionId]);
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     if (!isAuthenticated) {
       Alert.alert(
         'Cuenta requerida',
@@ -108,12 +114,59 @@ export default function AuctionDetailScreen({ navigation, route }) {
     Alert.alert('Próximamente', 'El registro en subastas estará disponible en la próxima versión.');
   };
 
+  const handleAuctionRegistration = async () => {
+    if (!isAuthenticated) {
+      Alert.alert(
+        'Cuenta requerida',
+        'Tu cuenta debe estar aprobada para registrarte en subastas.',
+        [{ text: 'Entendido' }]
+      );
+      return;
+    }
+
+    try {
+      setLoadingPayments(true);
+      const methods = await getPaymentMethods();
+      const verifiedMethods = (Array.isArray(methods) ? methods : [])
+        .filter((method) => method.verificado === true);
+      setPaymentMethods(verifiedMethods);
+      setPaymentModalVisible(true);
+    } catch (requestError) {
+      Alert.alert(
+        'No se pudieron cargar tus medios de pago',
+        requestError?.message || 'Intenta nuevamente en unos segundos.'
+      );
+    } finally {
+      setLoadingPayments(false);
+    }
+  };
+
+  const handleRegisterWithPayment = async (paymentMethod) => {
+    try {
+      setRegisteringPaymentId(paymentMethod.id);
+      await joinAuction(auctionId, paymentMethod.id);
+      setPaymentModalVisible(false);
+      Alert.alert(
+        'Registro confirmado',
+        'Ya estas registrado en esta subasta.',
+        [{ text: 'Ver mis subastas', onPress: () => navigation.navigate('MyAuctions') }]
+      );
+    } catch (requestError) {
+      Alert.alert(
+        'No se pudo registrar',
+        requestError?.message || 'Revisa que cumplas los requisitos de la subasta.'
+      );
+    } finally {
+      setRegisteringPaymentId(null);
+    }
+  };
+
   const handlePrimaryAction = () => {
     if (getOnlineStatusKey(auction) === 'en_vivo') {
       navigation.navigate('CurrentItem', { auctionId, auction });
       return;
     }
-    handleRegister();
+    handleAuctionRegistration();
   };
 
   if (loading) {
@@ -185,7 +238,8 @@ export default function AuctionDetailScreen({ navigation, route }) {
         <TouchableOpacity
           onPress={handlePrimaryAction}
           activeOpacity={0.88}
-          style={styles.registerWrapper}
+          style={[styles.registerWrapper, loadingPayments && styles.registerWrapperDisabled]}
+          disabled={loadingPayments}
         >
           <LinearGradient
             colors={['#0FA3B1', '#81DC5A']}
@@ -193,8 +247,14 @@ export default function AuctionDetailScreen({ navigation, route }) {
             end={{ x: 1, y: 1 }}
             style={styles.registerBtn}
           >
-            <MaterialIcons name="gavel" size={20} color="#fff" style={{ marginRight: spacing.sm }} />
-            <Text style={styles.registerBtnText}>{primaryButtonLabel}</Text>
+            {loadingPayments ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <MaterialIcons name="gavel" size={20} color="#fff" style={{ marginRight: spacing.sm }} />
+                <Text style={styles.registerBtnText}>{primaryButtonLabel}</Text>
+              </>
+            )}
           </LinearGradient>
         </TouchableOpacity>
 
@@ -247,10 +307,96 @@ export default function AuctionDetailScreen({ navigation, route }) {
         </View>
       </ScrollView>
 
+      <Modal
+        visible={paymentModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPaymentModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.paymentModal}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Elegi un medio de pago</Text>
+                <Text style={styles.modalSubtitle}>Debe estar verificado para registrarte.</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.modalClose}
+                onPress={() => setPaymentModalVisible(false)}
+                activeOpacity={0.7}
+              >
+                <MaterialIcons name="close" size={20} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            {paymentMethods.length === 0 ? (
+              <View style={styles.noPaymentBox}>
+                <MaterialIcons name="payment" size={34} color={colors.textMuted} />
+                <Text style={styles.noPaymentTitle}>No tenes medios verificados</Text>
+                <Text style={styles.noPaymentText}>
+                  Agrega o espera la verificacion de un medio de pago para registrarte.
+                </Text>
+                <TouchableOpacity
+                  style={styles.goPaymentsBtn}
+                  onPress={() => {
+                    setPaymentModalVisible(false);
+                    navigation.navigate('PaymentMethods');
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.goPaymentsText}>Ir a medios de pago</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.paymentList}>
+                {paymentMethods.map((method) => (
+                  <TouchableOpacity
+                    key={method.id}
+                    style={styles.paymentOption}
+                    onPress={() => handleRegisterWithPayment(method)}
+                    activeOpacity={0.82}
+                    disabled={!!registeringPaymentId}
+                  >
+                    <View style={styles.paymentIconBox}>
+                      <MaterialIcons name={paymentIcon(method.type)} size={22} color={colors.primaryContainer} />
+                    </View>
+                    <View style={styles.paymentInfo}>
+                      <Text style={styles.paymentDescription} numberOfLines={2}>
+                        {method.descripcion || paymentLabel(method.type)}
+                      </Text>
+                      <Text style={styles.paymentStatus}>Verificado</Text>
+                    </View>
+                    {registeringPaymentId === method.id ? (
+                      <ActivityIndicator size="small" color={colors.primaryContainer} />
+                    ) : (
+                      <MaterialIcons name="chevron-right" size={22} color={colors.textMuted} />
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
+
       {/* Bottom nav */}
       <BottomNavBar navigation={navigation} />
     </SafeAreaView>
   );
+}
+
+function paymentIcon(type) {
+  if (type === 'CREDIT_CARD') return 'credit-card';
+  if (type === 'BANK_ACCOUNT') return 'account-balance';
+  if (type === 'CERTIFIED_CHECK') return 'receipt';
+  return 'payment';
+}
+
+function paymentLabel(type) {
+  if (type === 'CREDIT_CARD') return 'Tarjeta de credito';
+  if (type === 'BANK_ACCOUNT') return 'Cuenta bancaria';
+  if (type === 'CERTIFIED_CHECK') return 'Cheque certificado';
+  return 'Medio de pago';
 }
 
 const styles = StyleSheet.create({
@@ -328,6 +474,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 16,
     elevation: 6,
+  },
+  registerWrapperDisabled: {
+    opacity: 0.75,
   },
   registerBtn: {
     height: 60,
@@ -424,5 +573,107 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSizeLG,
     fontWeight: typography.fontWeightExtraBold,
     color: '#246D00',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(25,28,29,0.45)',
+    justifyContent: 'flex-end',
+  },
+  paymentModal: {
+    backgroundColor: colors.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: spacing.xxl,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.xxxl,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: spacing.xl,
+  },
+  modalTitle: {
+    fontSize: typography.fontSizeLG,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  modalSubtitle: {
+    marginTop: 3,
+    fontSize: typography.fontSizeXS,
+    color: colors.textMuted,
+    fontWeight: typography.fontWeightMedium,
+  },
+  modalClose: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.inputBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paymentList: {
+    gap: spacing.md,
+  },
+  paymentOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.inputBg,
+    borderRadius: 14,
+    padding: spacing.lg,
+  },
+  paymentIconBox: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: 'rgba(15,163,177,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  paymentInfo: {
+    flex: 1,
+  },
+  paymentDescription: {
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  paymentStatus: {
+    marginTop: 3,
+    fontSize: 10,
+    fontWeight: typography.fontWeightExtraBold,
+    color: '#267200',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  noPaymentBox: {
+    alignItems: 'center',
+    paddingVertical: spacing.xl,
+  },
+  noPaymentTitle: {
+    marginTop: spacing.md,
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  noPaymentText: {
+    marginTop: spacing.xs,
+    fontSize: typography.fontSizeSM,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  goPaymentsBtn: {
+    marginTop: spacing.xl,
+    borderRadius: 12,
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
+  },
+  goPaymentsText: {
+    color: colors.white,
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightExtraBold,
   },
 });

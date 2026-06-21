@@ -1,5 +1,6 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -26,7 +27,8 @@ const getStatus = (auction) => {
   return raw;
 };
 
-const isLiveAuction = (auction) => getStatus(auction) === 'EN_VIVO';
+const isAbandonedAuction = (auction) => auction?.abandonoDefinitivo === true;
+const isLiveAuction = (auction) => getStatus(auction) === 'EN_VIVO' && !isAbandonedAuction(auction);
 
 const formatDate = (value) => {
   if (!value) return '--';
@@ -76,9 +78,11 @@ export default function MyAuctionsScreen({ navigation }) {
     }
   }, []);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
 
   const orderedAuctions = useMemo(
     () => [...registeredAuctions].sort((a, b) => Number(isLiveAuction(b)) - Number(isLiveAuction(a))),
@@ -229,8 +233,11 @@ function MetricCard({ label, value, icon, color }) {
 
 function RegisteredAuctionCard({ auction, onJoin }) {
   const status = getStatus(auction);
-  const live = status === 'EN_VIVO';
-  const statusLabel = STATUS_LABELS[status] || auction.estadoOnline || auction.estado || 'Registrada';
+  const abandoned = isAbandonedAuction(auction);
+  const live = status === 'EN_VIVO' && !abandoned;
+  const statusLabel = abandoned
+    ? 'Abandonada'
+    : STATUS_LABELS[status] || auction.estadoOnline || auction.estado || 'Registrada';
 
   return (
     <View style={[styles.auctionCard, live && styles.liveAuctionCard]}>
@@ -273,7 +280,7 @@ function RegisteredAuctionCard({ auction, onJoin }) {
           activeOpacity={0.85}
         >
           <Text style={[styles.joinBtnText, !live && styles.joinBtnTextDisabled]}>
-            {live ? 'Unirse' : 'Registrada'}
+            {abandoned ? 'Abandonada' : live ? 'Unirse' : 'Registrada'}
           </Text>
         </TouchableOpacity>
       </View>

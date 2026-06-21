@@ -52,6 +52,7 @@ export default function AppConfirmDialog({
   confirmLabel = 'Confirmar',
   loading = false,
   showCancel = true,
+  stackActions = false,
   onCancel,
   onConfirm,
 }) {
@@ -81,10 +82,10 @@ export default function AppConfirmDialog({
           <Text style={styles.title}>{title}</Text>
           {!!message && <Text style={styles.message}>{message}</Text>}
 
-          <View style={styles.actions}>
+          <View style={[styles.actions, stackActions && styles.actionsStacked]}>
             {showCancel && (
               <TouchableOpacity
-                style={[styles.button, styles.cancelButton]}
+                style={[styles.button, styles.cancelButton, stackActions && styles.stackedButton]}
                 onPress={onCancel}
                 activeOpacity={0.78}
                 disabled={loading}
@@ -94,7 +95,11 @@ export default function AppConfirmDialog({
             )}
 
             <TouchableOpacity
-              style={[styles.button, { backgroundColor: toneStyles.confirmBg }]}
+              style={[
+                styles.button,
+                { backgroundColor: toneStyles.confirmBg },
+                stackActions && styles.stackedButton,
+              ]}
               onPress={onConfirm}
               activeOpacity={0.82}
               disabled={loading}
@@ -123,7 +128,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(25,28,29,0.42)',
   },
   dialog: {
-    alignSelf: 'stretch',
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
     alignItems: 'center',
     backgroundColor: colors.white,
     borderRadius: radii.xl,
@@ -160,6 +167,9 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: spacing.md,
   },
+  actionsStacked: {
+    flexDirection: 'column',
+  },
   button: {
     flex: 1,
     minHeight: 50,
@@ -167,6 +177,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
+  },
+  stackedButton: {
+    flex: 0,
+    width: '100%',
   },
   cancelButton: {
     backgroundColor: colors.inputBg,
@@ -177,9 +191,11 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: typography.fontSizeSM,
     fontWeight: typography.fontWeightExtraBold,
+    textAlign: 'center',
   },
   confirmText: {
     fontSize: typography.fontSizeSM,
     fontWeight: typography.fontWeightExtraBold,
+    textAlign: 'center',
   },
 });

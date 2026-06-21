@@ -49,6 +49,11 @@ export const disconnectFromLiveAuction = async (auctionId) => {
   return response.data;
 };
 
+export const abandonLiveAuction = async (auctionId) => {
+  const response = await api.post(`/api/auctions/${auctionId}/live/abandon`);
+  return response.data;
+};
+
 export const checkCurrentItemEligibility = async (auctionId) => {
   const response = await api.post(`/api/auctions/${auctionId}/current-item/eligibility`);
   return response.data;
@@ -56,6 +61,11 @@ export const checkCurrentItemEligibility = async (auctionId) => {
 
 export const getBidHistory = async (auctionId, itemId) => {
   const response = await api.get(`/api/auctions/${auctionId}/catalog/${itemId}/bids`);
+  return response.data;
+};
+
+export const getLatestAuctionResult = async (auctionId) => {
+  const response = await api.get(`/api/auctions/${auctionId}/last-result`);
   return response.data;
 };
 

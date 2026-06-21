@@ -18,12 +18,16 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
+import AppConfirmDialog from '../components/AppConfirmDialog';
 import {
+  abandonLiveAuction,
   checkCurrentItemEligibility,
   connectToLiveAuction,
-  disconnectFromLiveAuction,
+  getAuction,
   getBidHistory,
   getCurrentItem,
+  getLatestAuctionResult,
+  getMyAuctionHistory,
   placeBid,
 } from '../services/auctionService';
 import { API_BASE_URL } from '../config';
@@ -82,10 +86,16 @@ export default function CurrentItemScreen({ navigation, route }) {
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [abandonNotice, setAbandonNotice] = useState(false);
   const [error, setError] = useState(null);
   const [bidAmount, setBidAmount] = useState('');
   const [imageIndex, setImageIndex] = useState(0);
+  const [outcomeNotice, setOutcomeNotice] = useState(null);
+  const [bidNotice, setBidNotice] = useState(null);
   const mountedRef = useRef(true);
+  const lastResultEventRef = useRef(null);
+  const auctionFinishedRef = useRef(false);
+  const allowLeaveRef = useRef(false);
 
   const imageWidth = Math.max(width - spacing.xxl * 2, 280);
 
@@ -101,6 +111,60 @@ export default function CurrentItemScreen({ navigation, route }) {
 
   const remainingSeconds = secondsRemaining(sortedHistory, item?.segundosSinPujasParaCierre);
   const canBid = !spectator && !!item && !error && !submitting;
+
+  const resultNotice = useCallback((result, auctionFinished = false) => ({
+    title: result.ganador ? '¡Ganaste este producto!' : 'El producto ya tiene ganador',
+    message: result.ganador
+      ? `Tu oferta ganadora por ${formatMoney(result.importeGanador)} quedó confirmada.${auctionFinished ? ' La subasta también finalizó.' : ' Ya comenzó el siguiente producto.'}`
+      : `Esta vez no ganaste ${result.nombreItem || 'el producto'}.${auctionFinished ? ' La subasta finalizó.' : ' Ya comenzó el siguiente producto.'}`,
+    iconName: result.ganador ? 'emoji-events' : 'gavel',
+    tone: result.ganador ? 'success' : 'primary',
+    confirmLabel: auctionFinished ? 'Ver resumen' : 'Ver siguiente',
+    auctionFinished,
+  }), []);
+
+  const finalSummaryNotice = useCallback((history) => {
+    const wonItems = (history?.itemsGanados || [])
+      .filter((wonItem) => Number(wonItem.subastaId) === Number(auctionId));
+
+    if (wonItems.length === 0) {
+      return {
+        title: 'La subasta finalizó',
+        message: 'Esta vez no ganaste ningún producto. Podés revisar el resultado desde Mis subastas.',
+        iconName: 'flag',
+        tone: 'primary',
+        confirmLabel: 'Ver Mis subastas',
+        auctionFinished: true,
+      };
+    }
+
+    const products = wonItems
+      .map((wonItem) => `• ${wonItem.nombreItem || `Item #${wonItem.itemCatalogoId}`} — ${formatMoney(wonItem.importe)}`)
+      .join('\n');
+    const countLabel = wonItems.length === 1 ? '1 producto' : `${wonItems.length} productos`;
+
+    return {
+      title: `¡Ganaste ${countLabel}!`,
+      message: `Estos son tus productos ganados en la subasta:\n\n${products}`,
+      iconName: 'emoji-events',
+      tone: 'success',
+      confirmLabel: 'Ver Mis subastas',
+      auctionFinished: true,
+    };
+  }, [auctionId]);
+
+  const latestUnseenResult = useCallback(async () => {
+    if (spectator) return null;
+    try {
+      const result = await getLatestAuctionResult(auctionId);
+      if (!result?.eventId || result.eventId === lastResultEventRef.current) return null;
+      lastResultEventRef.current = result.eventId;
+      return result;
+    } catch (requestError) {
+      if (requestError?.status === 404) return null;
+      throw requestError;
+    }
+  }, [auctionId, spectator]);
 
   const loadLiveState = useCallback(async ({ showLoader = false } = {}) => {
     if (!auctionId) {
@@ -129,6 +193,10 @@ export default function CurrentItemScreen({ navigation, route }) {
         : [];
       if (!mountedRef.current) return;
       setHistory(Array.isArray(bids) ? bids : []);
+      const latestResult = await latestUnseenResult();
+      if (latestResult && mountedRef.current) {
+        setOutcomeNotice(resultNotice(latestResult));
+      }
       setError(null);
     } catch (requestError) {
       if (!mountedRef.current) return;
@@ -137,6 +205,31 @@ export default function CurrentItemScreen({ navigation, route }) {
         setHistory([]);
         setEligibility(null);
         setError(null);
+        try {
+          const [latestResult, auctionState, auctionHistory] = await Promise.all([
+            latestUnseenResult(),
+            getAuction(auctionId),
+            spectator ? Promise.resolve(null) : getMyAuctionHistory(),
+          ]);
+          if (!mountedRef.current) return;
+          const finished = auctionState?.estadoOnline === 'CERRADA';
+          const summaryNotice = finished ? finalSummaryNotice(auctionHistory) : null;
+          if (latestResult && finished) {
+            setOutcomeNotice({
+              ...resultNotice(latestResult, true),
+              auctionFinished: false,
+              confirmLabel: 'Ver resumen final',
+              nextNotice: summaryNotice,
+            });
+          } else if (latestResult) {
+            setOutcomeNotice(resultNotice(latestResult));
+          } else if (finished && !auctionFinishedRef.current) {
+            auctionFinishedRef.current = true;
+            setOutcomeNotice(summaryNotice);
+          }
+        } catch {
+          // Se mantiene la pantalla esperando el siguiente item.
+        }
         return;
       }
       setError(requestError?.message || 'No se pudo cargar el item actual');
@@ -145,7 +238,7 @@ export default function CurrentItemScreen({ navigation, route }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [auctionId, spectator]);
+  }, [auctionId, finalSummaryNotice, latestUnseenResult, resultNotice, spectator]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -175,11 +268,14 @@ export default function CurrentItemScreen({ navigation, route }) {
     return () => {
       mountedRef.current = false;
       clearInterval(intervalId);
-      if (auctionId && !spectator) {
-        disconnectFromLiveAuction(auctionId).catch(() => {});
-      }
     };
   }, [auctionId, loadLiveState, spectator]);
+
+  useEffect(() => {
+    if (!bidNotice) return undefined;
+    const timeoutId = setTimeout(() => setBidNotice(null), 7000);
+    return () => clearTimeout(timeoutId);
+  }, [bidNotice]);
 
   const refresh = () => {
     setRefreshing(true);
@@ -191,17 +287,31 @@ export default function CurrentItemScreen({ navigation, route }) {
     const amount = Number(normalized);
 
     if (!normalized || Number.isNaN(amount) || amount <= 0) {
-      Alert.alert('Puja invalida', 'Ingresa un importe valido para pujar.');
+      setBidNotice({
+        kind: 'invalid',
+        title: 'Importe inválido',
+        message: 'Ingresá un importe numérico mayor que cero.',
+      });
       return;
     }
 
     if (item?.pujaMinima !== null && item?.pujaMinima !== undefined && amount < Number(item.pujaMinima)) {
-      Alert.alert('Puja insuficiente', `La puja minima es ${formatMoney(item.pujaMinima)}.`);
+      setBidNotice({
+        kind: 'minimum',
+        title: 'La puja es demasiado baja',
+        message: `Para superar la oferta actual, ingresá al menos ${formatMoney(item.pujaMinima)}.`,
+        suggestedAmount: item.pujaMinima,
+      });
       return;
     }
 
     if (item?.pujaMaxima !== null && item?.pujaMaxima !== undefined && amount > Number(item.pujaMaxima)) {
-      Alert.alert('Puja demasiado alta', `La puja maxima es ${formatMoney(item.pujaMaxima)}.`);
+      setBidNotice({
+        kind: 'maximum',
+        title: 'La puja supera el máximo',
+        message: `Para tu categoría, podés ofertar hasta ${formatMoney(item.pujaMaxima)}.`,
+        suggestedAmount: item.pujaMaxima,
+      });
       return;
     }
 
@@ -211,7 +321,11 @@ export default function CurrentItemScreen({ navigation, route }) {
       setBidAmount('');
       await loadLiveState();
     } catch (requestError) {
-      Alert.alert('No se pudo pujar', requestError?.message || 'Intenta nuevamente en unos segundos.');
+      setBidNotice({
+        kind: 'error',
+        title: 'No se pudo registrar la puja',
+        message: requestError?.message || 'Intentá nuevamente en unos segundos.',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -220,7 +334,9 @@ export default function CurrentItemScreen({ navigation, route }) {
   const abandonAuction = async () => {
     try {
       setLeaving(true);
-      await disconnectFromLiveAuction(auctionId);
+      await abandonLiveAuction(auctionId);
+      allowLeaveRef.current = true;
+      setAbandonNotice(false);
       navigation.goBack();
     } catch (requestError) {
       Alert.alert('No se pudo abandonar', requestError?.message || 'Intenta nuevamente.');
@@ -230,14 +346,12 @@ export default function CurrentItemScreen({ navigation, route }) {
   };
 
   const confirmAbandon = () => {
-    Alert.alert(
-      'Abandonar subasta',
-      'Vas a salir de la sala de pujas en vivo.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Abandonar', style: 'destructive', onPress: abandonAuction },
-      ]
-    );
+    setAbandonNotice(true);
+  };
+
+  const leaveTemporarily = () => {
+    allowLeaveRef.current = true;
+    navigation.goBack();
   };
 
   const onImageScroll = (event) => {
@@ -248,7 +362,7 @@ export default function CurrentItemScreen({ navigation, route }) {
   if (loading) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <BackHeader onBack={() => navigation.goBack()} />
+        <BackHeader onBack={leaveTemporarily} />
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.primaryContainer} />
           <Text style={styles.loadingText}>Conectando a la subasta...</Text>
@@ -259,7 +373,7 @@ export default function CurrentItemScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <BackHeader onBack={() => navigation.goBack()} />
+      <BackHeader onBack={leaveTemporarily} />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -289,15 +403,6 @@ export default function CurrentItemScreen({ navigation, route }) {
 
           {item ? (
             <>
-              {spectator && (
-                <View style={styles.spectatorNotice}>
-                  <MaterialIcons name="visibility" size={18} color={colors.primaryContainer} />
-                  <Text style={styles.spectatorNoticeText}>
-                    Estas viendo la subasta como espectador. Registrate para poder pujar.
-                  </Text>
-                </View>
-              )}
-
               <View style={styles.heroSection}>
                 <View style={[styles.imageFrame, { width: imageWidth }]}>
                   {images.length > 0 ? (
@@ -364,8 +469,20 @@ export default function CurrentItemScreen({ navigation, route }) {
               </View>
 
               {!spectator && (
-                <View style={styles.bidBox}>
-                  <View style={styles.bidInputRow}>
+                <>
+                  {bidNotice && (
+                    <BidNoticeCard
+                      notice={bidNotice}
+                      onDismiss={() => setBidNotice(null)}
+                      onUseAmount={(value) => {
+                        setBidAmount(String(value));
+                        setBidNotice(null);
+                      }}
+                    />
+                  )}
+
+                  <View style={styles.bidBox}>
+                    <View style={styles.bidInputRow}>
                     <View style={styles.inputWrapper}>
                       <Text style={styles.currencySymbol}>$</Text>
                       <TextInput
@@ -394,16 +511,17 @@ export default function CurrentItemScreen({ navigation, route }) {
                         <Text style={styles.bidBtnText}>Pujar</Text>
                       )}
                     </TouchableOpacity>
-                  </View>
+                    </View>
 
-                  {item.pujaMaxima ? (
-                    <Text style={styles.termsText}>
-                      Maximo permitido: {formatMoney(item.pujaMaxima)}
-                    </Text>
-                  ) : (
-                    <Text style={styles.termsText}>Subasta sin maximo de puja para esta categoria.</Text>
-                  )}
-                </View>
+                    {item.pujaMaxima ? (
+                      <Text style={styles.termsText}>
+                        Máximo permitido: {formatMoney(item.pujaMaxima)}
+                      </Text>
+                    ) : (
+                      <Text style={styles.termsText}>Subasta sin máximo de puja para esta categoría.</Text>
+                    )}
+                  </View>
+                </>
               )}
 
               {eligibility?.montoDisponible !== undefined && eligibility?.montoDisponible !== null && (
@@ -450,16 +568,101 @@ export default function CurrentItemScreen({ navigation, route }) {
             </>
           ) : (
             <View style={styles.noItemBox}>
-              <MaterialIcons name="hourglass-empty" size={40} color={colors.textMuted} />
-              <Text style={styles.noItemTitle}>No hay item activo</Text>
-              <Text style={styles.noItemText}>Cuando el subastador inicie un item, va a aparecer aca.</Text>
+              <ActivityIndicator size="large" color={colors.primaryContainer} />
+              <Text style={styles.noItemTitle}>Preparando el siguiente producto</Text>
+              <Text style={styles.noItemText}>La subasta continuará automáticamente en unos segundos.</Text>
             </View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
 
       <BottomNavBar navigation={navigation} activeTab="subastas" />
+
+      <AppConfirmDialog
+        visible={!!outcomeNotice}
+        title={outcomeNotice?.title}
+        message={outcomeNotice?.message}
+        iconName={outcomeNotice?.iconName}
+        tone={outcomeNotice?.tone}
+        confirmLabel={outcomeNotice?.confirmLabel}
+        showCancel={false}
+        onCancel={() => setOutcomeNotice(null)}
+        onConfirm={() => {
+          const nextNotice = outcomeNotice?.nextNotice;
+          const finished = outcomeNotice?.auctionFinished;
+          setOutcomeNotice(nextNotice || null);
+          if (nextNotice) return;
+          if (finished) {
+            allowLeaveRef.current = true;
+            navigation.replace('MyAuctions');
+          }
+        }}
+      />
+
+      <AppConfirmDialog
+        visible={abandonNotice}
+        title="¿Abandonar definitivamente?"
+        message="No podrás volver a ingresar a esta subasta. Tu sesión quedará liberada para que puedas unirte a otra subasta en vivo."
+        iconName="logout"
+        tone="danger"
+        cancelLabel="Seguir en la sala"
+        confirmLabel="Abandonar definitivamente"
+        loading={leaving}
+        stackActions
+        onCancel={() => {
+          setAbandonNotice(false);
+        }}
+        onConfirm={abandonAuction}
+      />
+
     </SafeAreaView>
+  );
+}
+
+const BID_NOTICE_CONFIG = {
+  minimum: { label: 'Puja mínima', bg: '#ECFDF5', color: '#267200', icon: 'trending-up' },
+  maximum: { label: 'Límite de puja', bg: '#EEF2FF', color: '#5948CE', icon: 'vertical-align-bottom' },
+  invalid: { label: 'Revisar importe', bg: '#FFF7ED', color: '#B45309', icon: 'edit-off' },
+  error: { label: 'No enviada', bg: '#FFF1F2', color: '#BE123C', icon: 'error-outline' },
+};
+
+function BidNoticeCard({ notice, onDismiss, onUseAmount }) {
+  const config = BID_NOTICE_CONFIG[notice.kind] ?? BID_NOTICE_CONFIG.invalid;
+
+  return (
+    <View style={[styles.bidNoticeCard, { borderLeftColor: config.color }]}>
+      <View style={styles.bidNoticeBody}>
+        <View style={styles.bidNoticeTopRow}>
+          <View style={[styles.bidNoticeBadge, { backgroundColor: config.bg }]}>
+            <MaterialIcons name={config.icon} size={12} color={config.color} />
+            <Text style={[styles.bidNoticeBadgeText, { color: config.color }]}>{config.label}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.bidNoticeClose}
+            onPress={onDismiss}
+            accessibilityLabel="Cerrar aviso"
+          >
+            <MaterialIcons name="close" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+        </View>
+
+        <Text style={styles.bidNoticeTitle}>{notice.title}</Text>
+        <Text style={styles.bidNoticeMessage}>{notice.message}</Text>
+
+        {notice.suggestedAmount !== undefined && notice.suggestedAmount !== null && (
+          <TouchableOpacity
+            style={[styles.bidNoticeAction, { backgroundColor: config.bg }]}
+            onPress={() => onUseAmount(notice.suggestedAmount)}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.bidNoticeActionText, { color: config.color }]}>
+              Usar {formatMoney(notice.suggestedAmount)}
+            </Text>
+            <MaterialIcons name="arrow-forward" size={15} color={config.color} />
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
   );
 }
 
@@ -535,25 +738,6 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeightExtraBold,
     fontSize: typography.fontSizeXS,
     textTransform: 'uppercase',
-  },
-  spectatorNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginHorizontal: spacing.xxl,
-    marginTop: spacing.lg,
-    padding: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: 'rgba(15,163,177,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(15,163,177,0.18)',
-  },
-  spectatorNoticeText: {
-    flex: 1,
-    color: colors.textSecondary,
-    fontSize: typography.fontSizeXS,
-    fontWeight: typography.fontWeightMedium,
-    lineHeight: 18,
   },
   heroSection: {
     padding: spacing.xxl,
@@ -678,6 +862,73 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inputBg,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  bidNoticeCard: {
+    marginHorizontal: spacing.xxl,
+    marginBottom: spacing.md,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+    overflow: 'hidden',
+    ...shadows.sm,
+  },
+  bidNoticeBody: {
+    padding: spacing.lg,
+  },
+  bidNoticeTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
+  bidNoticeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.sm,
+  },
+  bidNoticeBadgeText: {
+    fontSize: 10,
+    fontWeight: typography.fontWeightExtraBold,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  bidNoticeClose: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bidNoticeTitle: {
+    color: colors.textPrimary,
+    fontSize: typography.fontSizeMD,
+    fontWeight: typography.fontWeightBold,
+    marginBottom: spacing.xs,
+  },
+  bidNoticeMessage: {
+    color: colors.textSecondary,
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightMedium,
+    lineHeight: 19,
+  },
+  bidNoticeAction: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+  },
+  bidNoticeActionText: {
+    fontSize: typography.fontSizeXS,
+    fontWeight: typography.fontWeightExtraBold,
   },
   bidInputRow: {
     flexDirection: 'row',

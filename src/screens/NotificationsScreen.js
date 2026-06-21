@@ -17,6 +17,8 @@ import { colors, spacing, typography } from '../theme';
 // ─── Tipo config ──────────────────────────────────────────────────────────────
 const TIPO_CONFIG = {
   MULTA: { label: 'Multa', bg: '#FFF1F2', color: '#BE123C', icon: 'warning' },
+  PUJA: { label: 'Resultado', bg: '#ECFDF5', color: '#267200', icon: 'emoji-events' },
+  SUBASTA: { label: 'Subasta', bg: '#EEF2FF', color: '#5948CE', icon: 'flag' },
 };
 
 const getTipoConfig = (tipo) =>

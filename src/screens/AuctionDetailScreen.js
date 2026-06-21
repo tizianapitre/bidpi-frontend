@@ -73,6 +73,7 @@ export default function AuctionDetailScreen({ navigation, route }) {
   const [registeringPaymentId, setRegisteringPaymentId] = useState(null);
   const [registrationNotice, setRegistrationNotice] = useState(null);
   const [isRegistered, setIsRegistered] = useState(false);
+  const [abandonedPermanently, setAbandonedPermanently] = useState(false);
   const [checkingRegistration, setCheckingRegistration] = useState(isAuthenticated);
 
   useEffect(() => {
@@ -109,6 +110,7 @@ export default function AuctionDetailScreen({ navigation, route }) {
     let cancelled = false;
     if (!isAuthenticated) {
       setIsRegistered(false);
+      setAbandonedPermanently(false);
       setCheckingRegistration(false);
       return undefined;
     }
@@ -117,10 +119,10 @@ export default function AuctionDetailScreen({ navigation, route }) {
     getMyRegisteredAuctions()
       .then((registeredAuctions) => {
         if (!cancelled) {
-          setIsRegistered(
-            (Array.isArray(registeredAuctions) ? registeredAuctions : [])
-              .some((registered) => Number(registered.subastaId) === Number(auctionId))
-          );
+          const registration = (Array.isArray(registeredAuctions) ? registeredAuctions : [])
+            .find((registered) => Number(registered.subastaId) === Number(auctionId));
+          setIsRegistered(!!registration);
+          setAbandonedPermanently(registration?.abandonoDefinitivo === true);
         }
       })
       .catch(() => {
@@ -249,13 +251,17 @@ export default function AuctionDetailScreen({ navigation, route }) {
     }
   };
 
-  const handleSpectatorAction = () => {
-    navigation.navigate('CurrentItem', { auctionId, auction, spectator: true });
+  const handleLiveAction = () => {
+    navigation.navigate('CurrentItem', {
+      auctionId,
+      auction,
+      spectator: !isRegistered,
+    });
   };
 
   const handlePrimaryAction = () => {
     if (getOnlineStatusKey(auction) === 'en_vivo') {
-      handleSpectatorAction();
+      handleLiveAction();
       return;
     }
     handleAuctionRegistration();
@@ -273,9 +279,13 @@ export default function AuctionDetailScreen({ navigation, route }) {
   const statusKey = getOnlineStatusKey(auction);
   const statusLabel = auction ? ONLINE_STATUS_LABELS[statusKey] ?? auction.estadoOnline ?? auction.estado : null;
   const isLive = statusKey === 'en_vivo';
-  const registrationLocked = !isLive && isRegistered;
-  const primaryButtonLabel = isLive
-    ? 'Ver como espectador'
+  const registrationLocked = abandonedPermanently || (!isLive && isRegistered);
+  const primaryButtonLabel = abandonedPermanently
+    ? 'Abandonaste esta subasta'
+    : isLive
+    ? isRegistered
+      ? 'Ingresar a la subasta'
+      : 'Ver como espectador'
     : isRegistered
       ? 'Ya estás registrado'
       : 'Registrarse en la Subasta';
@@ -342,7 +352,11 @@ export default function AuctionDetailScreen({ navigation, route }) {
           disabled={loadingPayments || checkingRegistration || registrationLocked}
         >
           <LinearGradient
-            colors={registrationLocked ? ['#267200', '#267200'] : ['#0FA3B1', '#81DC5A']}
+            colors={abandonedPermanently
+              ? [colors.textMuted, colors.textMuted]
+              : registrationLocked
+                ? ['#267200', '#267200']
+                : ['#0FA3B1', '#81DC5A']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.registerBtn}
@@ -352,7 +366,7 @@ export default function AuctionDetailScreen({ navigation, route }) {
             ) : (
               <>
                 <MaterialIcons
-                  name={registrationLocked ? 'check-circle' : 'gavel'}
+                  name={abandonedPermanently ? 'block' : registrationLocked ? 'check-circle' : 'gavel'}
                   size={20}
                   color="#fff"
                   style={{ marginRight: spacing.sm }}

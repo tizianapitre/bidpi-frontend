@@ -185,7 +185,7 @@ export default function MyAuctionsScreen({ navigation }) {
         )}
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Estadisticas generales</Text>
+          <Text style={styles.sectionTitle}>Estadísticas Generales</Text>
         </View>
 
         <View style={styles.metricsRow}>
@@ -234,7 +234,7 @@ export default function MyAuctionsScreen({ navigation }) {
         {categoryMetrics.length > 0 && (
           <>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Metricas por Categoria</Text>
+              <Text style={styles.sectionTitle}>Métricas por Categoría</Text>
             </View>
             <View style={styles.categoryMetricsBox}>
               {categoryMetrics.map((category, index) => (
@@ -249,7 +249,7 @@ export default function MyAuctionsScreen({ navigation }) {
         )}
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Historial de Participacion</Text>
+          <Text style={styles.sectionTitle}>Historial de Participación</Text>
         </View>
 
         {historyAuctions.length === 0 ? (

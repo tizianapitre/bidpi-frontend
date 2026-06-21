@@ -14,6 +14,8 @@ import PaymentMethodsScreen from '../screens/PaymentMethodsScreen';
 import PenaltiesScreen from '../screens/PenaltiesScreen';
 import PenaltyDetailScreen from '../screens/PenaltyDetailScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import PurchaseDetailScreen from '../screens/PurchaseDetailScreen';
+import PurchasesScreen from '../screens/PurchasesScreen';
 import SaleRequestCreateScreen from '../screens/SaleRequestCreateScreen';
 import SaleRequestsScreen from '../screens/SaleRequestsScreen';
 import { colors } from '../theme';
@@ -40,6 +42,8 @@ export default function MainNavigator() {
       <Stack.Screen name="Profile"           component={ProfileScreen}          options={{ headerShown: false }} />
       <Stack.Screen name="Penalties"         component={PenaltiesScreen}        options={{ headerShown: false }} />
       <Stack.Screen name="PenaltyDetail"     component={PenaltyDetailScreen}    options={{ headerShown: false }} />
+      <Stack.Screen name="Purchases"         component={PurchasesScreen}        options={{ headerShown: false }} />
+      <Stack.Screen name="PurchaseDetail"    component={PurchaseDetailScreen}   options={{ headerShown: false }} />
       <Stack.Screen name="PaymentMethods"      component={PaymentMethodsScreen}      options={{ headerShown: false }} />
       <Stack.Screen name="AddCreditCard"      component={AddCreditCardScreen}       options={{ headerShown: false, animation: 'fade' }} />
       <Stack.Screen name="AddBankAccount"     component={AddBankAccountScreen}      options={{ headerShown: false, animation: 'fade' }} />

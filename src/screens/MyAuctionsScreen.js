@@ -287,6 +287,11 @@ export default function MyAuctionsScreen({ navigation }) {
                 key={`${item.subastaId}-${item.itemCatalogoId}-${index}`}
                 item={item}
                 isLast={index === wonItems.length - 1}
+                onPress={() => {
+                  if (item.compraId) {
+                    navigation.navigate('PurchaseDetail', { purchaseId: item.compraId });
+                  }
+                }}
               />
             ))}
           </View>
@@ -435,9 +440,9 @@ function ParticipationAuctionCard({ auction, onPress }) {
   );
 }
 
-function HistoryRow({ item, isLast }) {
-  return (
-    <View style={[styles.historyRow, isLast && styles.historyRowLast]}>
+function HistoryRow({ item, isLast, onPress }) {
+  const rowContent = (
+    <>
       <View style={styles.historyIcon}>
         <MaterialIcons name="emoji-events" size={20} color={colors.primaryContainer} />
       </View>
@@ -450,6 +455,25 @@ function HistoryRow({ item, isLast }) {
         </Text>
       </View>
       <Text style={styles.historyDate}>{formatDate(item.fecha)}</Text>
+      {item.compraId ? <MaterialIcons name="chevron-right" size={18} color={colors.textMuted} /> : null}
+    </>
+  );
+
+  if (item.compraId) {
+    return (
+      <TouchableOpacity
+        style={[styles.historyRow, isLast && styles.historyRowLast]}
+        onPress={onPress}
+        activeOpacity={0.82}
+      >
+        {rowContent}
+      </TouchableOpacity>
+    );
+  }
+
+  return (
+    <View style={[styles.historyRow, isLast && styles.historyRowLast]}>
+      {rowContent}
     </View>
   );
 }

@@ -20,19 +20,6 @@ const STATUS_LABELS = {
   CERRADA: 'Finalizada',
 };
 
-const RESULT_CONFIG = {
-  GANADA: {
-    icon: 'emoji-events',
-    bg: 'rgba(15,163,177,0.12)',
-    color: colors.primaryContainer,
-  },
-  PERDIDA: {
-    icon: 'close',
-    bg: 'rgba(186,26,26,0.1)',
-    color: colors.error,
-  },
-};
-
 const getStatus = (auction) => {
   const raw = (auction?.estadoOnline || auction?.estado || '').toString().trim().toUpperCase();
   if (raw === 'ABIERTA') return 'EN_VIVO';
@@ -56,6 +43,13 @@ const formatTime = (value) => {
 const formatCategory = (value) => {
   if (!value) return 'Categoria';
   return value.charAt(0).toUpperCase() + value.slice(1);
+};
+
+const formatMoney = (value) => {
+  if (value === null || value === undefined) return '$ --';
+  const number = Number(value);
+  if (Number.isNaN(number)) return `$ ${value}`;
+  return `$ ${number.toLocaleString('es-AR')}`;
 };
 
 export default function MyAuctionsScreen({ navigation }) {
@@ -92,7 +86,7 @@ export default function MyAuctionsScreen({ navigation }) {
   );
 
   const liveCount = orderedAuctions.filter(isLiveAuction).length;
-  const historyItems = history?.subastas || [];
+  const wonItems = history?.itemsGanados || [];
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -123,13 +117,7 @@ export default function MyAuctionsScreen({ navigation }) {
       <View style={styles.header}>
         <View style={styles.headerSpacer} />
         <Text style={styles.headerLogo}>bidpi</Text>
-        <TouchableOpacity
-          style={styles.headerIconBtn}
-          activeOpacity={0.7}
-          onPress={() => navigation.navigate('Notifications')}
-        >
-          <MaterialIcons name="notifications-none" size={22} color={colors.textMuted} />
-        </TouchableOpacity>
+        <View style={styles.headerSpacer} />
       </View>
 
       <ScrollView
@@ -200,22 +188,22 @@ export default function MyAuctionsScreen({ navigation }) {
         )}
 
         <View style={[styles.sectionHeader, styles.historyHeader]}>
-          <Text style={styles.sectionTitle}>Historial Reciente</Text>
+          <Text style={styles.sectionTitle}>Items Ganados</Text>
         </View>
 
-        {historyItems.length === 0 ? (
+        {wonItems.length === 0 ? (
           <EmptyState
             icon="history"
-            title="Todavia no hay historial"
-            message="Tus resultados de subastas cerradas se van a listar aca."
+            title="Todavia no ganaste items"
+            message="Cuando ganes un item en una subasta, va a aparecer aca."
           />
         ) : (
           <View style={styles.historyBox}>
-            {historyItems.map((item, index) => (
+            {wonItems.map((item, index) => (
               <HistoryRow
-                key={`${item.subastaId}-${index}`}
+                key={`${item.subastaId}-${item.itemCatalogoId}-${index}`}
                 item={item}
-                isLast={index === historyItems.length - 1}
+                isLast={index === wonItems.length - 1}
               />
             ))}
           </View>
@@ -303,17 +291,17 @@ function Meta({ label, value }) {
 }
 
 function HistoryRow({ item, isLast }) {
-  const config = RESULT_CONFIG[item.resultado] || RESULT_CONFIG.PERDIDA;
-
   return (
     <View style={[styles.historyRow, isLast && styles.historyRowLast]}>
-      <View style={[styles.historyIcon, { backgroundColor: config.bg }]}>
-        <MaterialIcons name={config.icon} size={20} color={config.color} />
+      <View style={styles.historyIcon}>
+        <MaterialIcons name="emoji-events" size={20} color={colors.primaryContainer} />
       </View>
       <View style={styles.historyInfo}>
-        <Text style={styles.historyTitle}>Subasta #{item.subastaId}</Text>
-        <Text style={[styles.historyResult, { color: config.color }]}>
-          {item.resultado || 'SIN RESULTADO'}
+        <Text style={styles.historyTitle} numberOfLines={1}>
+          {item.nombreItem || `Item #${item.itemCatalogoId}`}
+        </Text>
+        <Text style={styles.historyResult}>
+          Subasta #{item.subastaId} - {formatMoney(item.importe)}
         </Text>
       </View>
       <Text style={styles.historyDate}>{formatDate(item.fecha)}</Text>
@@ -636,6 +624,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: radii.md,
+    backgroundColor: 'rgba(15,163,177,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
@@ -652,6 +641,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 10,
     fontWeight: typography.fontWeightExtraBold,
+    color: colors.primaryContainer,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
   },

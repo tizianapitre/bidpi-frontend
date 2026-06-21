@@ -11,8 +11,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import BackHeader from '../components/BackHeader';
 import BottomNavBar from '../components/BottomNavBar';
-import { useAuth } from '../context/AuthContext';
 import { getPenalties } from '../services/penaltyService';
 import { colors, spacing, typography } from '../theme';
 
@@ -39,13 +39,10 @@ const formatAmount = (n) =>
   n != null ? n.toLocaleString('es-AR') : '—';
 
 export default function PenaltiesScreen({ navigation }) {
-  const { user } = useAuth();
   const [penalties, setPenalties]   = useState([]);
   const [loading, setLoading]       = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hasError, setHasError]     = useState(false);
-
-  const inicial = (user?.nombre ?? 'U').charAt(0).toUpperCase();
 
   const load = useCallback(async () => {
     try {
@@ -79,18 +76,7 @@ export default function PenaltiesScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      {/* Top bar */}
-      <View style={styles.topBar}>
-        <View style={styles.topLeft}>
-          <View style={styles.avatarSmall}>
-            <Text style={styles.avatarSmallText}>{inicial}</Text>
-          </View>
-          <Text style={styles.topTitle}>Finanzas</Text>
-        </View>
-        <TouchableOpacity style={styles.topBtn} activeOpacity={0.7}>
-          <MaterialIcons name="receipt-long" size={22} color={colors.textMuted} />
-        </TouchableOpacity>
-      </View>
+      <BackHeader onBack={() => navigation.goBack()} />
 
       <ScrollView
         style={styles.flex}
@@ -422,51 +408,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   scroll: { paddingBottom: spacing.huge },
-
-  // Top bar
-  topBar: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xxl,
-    backgroundColor: 'rgba(248,249,250,0.95)',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  topLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  avatarSmall: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surfaceContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  avatarSmallText: {
-    fontSize: typography.fontSizeSM,
-    fontWeight: typography.fontWeightExtraBold,
-    color: colors.primaryContainer,
-  },
-  topTitle: {
-    fontSize: typography.fontSizeMD,
-    fontWeight: typography.fontWeightBold,
-    color: colors.primaryContainer,
-  },
-  topBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.surfaceContainer,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
   // Cabecera
   sectionHeader: {

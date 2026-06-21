@@ -130,6 +130,8 @@ export default function HomeScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       <View style={styles.header}>
+        <View style={styles.headerSpacer} />
+        <Text style={styles.headerLogo}>bidpi</Text>
         <TouchableOpacity
           style={styles.headerIconBtn}
           activeOpacity={0.7}
@@ -143,10 +145,6 @@ export default function HomeScreen({ navigation }) {
               </Text>
             </View>
           )}
-        </TouchableOpacity>
-        <Text style={styles.headerLogo}>bidpi</Text>
-        <TouchableOpacity style={styles.headerIconBtn} activeOpacity={0.7}>
-          <MaterialIcons name="search" size={22} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
 
@@ -249,6 +247,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceContainer,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  headerSpacer: {
+    width: 40,
+    height: 40,
   },
   notifBadge: {
     position: 'absolute',

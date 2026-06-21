@@ -161,9 +161,13 @@ export default function AuctionDetailScreen({ navigation, route }) {
     }
   };
 
+  const handleSpectatorAction = () => {
+    navigation.navigate('CurrentItem', { auctionId, auction, spectator: true });
+  };
+
   const handlePrimaryAction = () => {
     if (getOnlineStatusKey(auction) === 'en_vivo') {
-      navigation.navigate('CurrentItem', { auctionId, auction });
+      handleSpectatorAction();
       return;
     }
     handleAuctionRegistration();
@@ -181,7 +185,7 @@ export default function AuctionDetailScreen({ navigation, route }) {
   const statusKey = getOnlineStatusKey(auction);
   const statusLabel = auction ? ONLINE_STATUS_LABELS[statusKey] ?? auction.estadoOnline ?? auction.estado : null;
   const isLive = statusKey === 'en_vivo';
-  const primaryButtonLabel = isLive ? 'Ver Subasta' : 'Registrarse en la Subasta';
+  const primaryButtonLabel = isLive ? 'Ver como espectador' : 'Registrarse en la Subasta';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -491,7 +495,6 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeightExtraBold,
     letterSpacing: 0.2,
   },
-
   // Offline banner
   offlineBanner: {
     flexDirection: 'row',

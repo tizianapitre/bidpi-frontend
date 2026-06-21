@@ -73,6 +73,7 @@ const secondsRemaining = (history, closeSeconds) => {
 
 export default function CurrentItemScreen({ navigation, route }) {
   const auctionId = route.params?.auctionId;
+  const spectator = route.params?.spectator === true;
   const { width } = useWindowDimensions();
   const [item, setItem] = useState(null);
   const [history, setHistory] = useState([]);
@@ -99,7 +100,7 @@ export default function CurrentItemScreen({ navigation, route }) {
   );
 
   const remainingSeconds = secondsRemaining(sortedHistory, item?.segundosSinPujasParaCierre);
-  const canBid = !!item && !error && !submitting;
+  const canBid = !spectator && !!item && !error && !submitting;
 
   const loadLiveState = useCallback(async ({ showLoader = false } = {}) => {
     if (!auctionId) {
@@ -115,9 +116,13 @@ export default function CurrentItemScreen({ navigation, route }) {
       setItem(current);
       setImageIndex(0);
 
-      const currentEligibility = await checkCurrentItemEligibility(auctionId);
-      if (!mountedRef.current) return;
-      setEligibility(currentEligibility || null);
+      if (!spectator) {
+        const currentEligibility = await checkCurrentItemEligibility(auctionId);
+        if (!mountedRef.current) return;
+        setEligibility(currentEligibility || null);
+      } else {
+        setEligibility(null);
+      }
 
       const bids = current?.itemCatalogoId
         ? await getBidHistory(auctionId, current.itemCatalogoId)
@@ -140,7 +145,7 @@ export default function CurrentItemScreen({ navigation, route }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [auctionId]);
+  }, [auctionId, spectator]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -148,13 +153,15 @@ export default function CurrentItemScreen({ navigation, route }) {
     const boot = async () => {
       try {
         setLoading(true);
-        const session = await connectToLiveAuction(auctionId);
-        if (!mountedRef.current) return;
-        setEligibility(session?.currentItemEligibility || null);
+        if (!spectator) {
+          const session = await connectToLiveAuction(auctionId);
+          if (!mountedRef.current) return;
+          setEligibility(session?.currentItemEligibility || null);
+        }
         await loadLiveState();
       } catch (requestError) {
         if (!mountedRef.current) return;
-        setError(requestError?.message || 'No pudiste unirte a la subasta en vivo');
+        setError(requestError?.message || 'No pudiste acceder a la subasta');
         setLoading(false);
       }
     };
@@ -168,11 +175,11 @@ export default function CurrentItemScreen({ navigation, route }) {
     return () => {
       mountedRef.current = false;
       clearInterval(intervalId);
-      if (auctionId) {
+      if (auctionId && !spectator) {
         disconnectFromLiveAuction(auctionId).catch(() => {});
       }
     };
-  }, [auctionId, loadLiveState]);
+  }, [auctionId, loadLiveState, spectator]);
 
   const refresh = () => {
     setRefreshing(true);
@@ -282,6 +289,15 @@ export default function CurrentItemScreen({ navigation, route }) {
 
           {item ? (
             <>
+              {spectator && (
+                <View style={styles.spectatorNotice}>
+                  <MaterialIcons name="visibility" size={18} color={colors.primaryContainer} />
+                  <Text style={styles.spectatorNoticeText}>
+                    Estas viendo la subasta como espectador. Registrate para poder pujar.
+                  </Text>
+                </View>
+              )}
+
               <View style={styles.heroSection}>
                 <View style={[styles.imageFrame, { width: imageWidth }]}>
                   {images.length > 0 ? (
@@ -347,46 +363,48 @@ export default function CurrentItemScreen({ navigation, route }) {
                 </View>
               </View>
 
-              <View style={styles.bidBox}>
-                <View style={styles.bidInputRow}>
-                  <View style={styles.inputWrapper}>
-                    <Text style={styles.currencySymbol}>$</Text>
-                    <TextInput
-                      value={bidAmount}
-                      onChangeText={setBidAmount}
-                      placeholder="Tu puja"
-                      keyboardType="decimal-pad"
-                      style={styles.bidInput}
-                      editable={canBid}
-                      placeholderTextColor={colors.textMuted}
-                    />
-                    <View style={styles.minBadge}>
-                      <Text style={styles.minText}>Min: {formatMoney(item.pujaMinima)}</Text>
+              {!spectator && (
+                <View style={styles.bidBox}>
+                  <View style={styles.bidInputRow}>
+                    <View style={styles.inputWrapper}>
+                      <Text style={styles.currencySymbol}>$</Text>
+                      <TextInput
+                        value={bidAmount}
+                        onChangeText={setBidAmount}
+                        placeholder="Tu puja"
+                        keyboardType="decimal-pad"
+                        style={styles.bidInput}
+                        editable={canBid}
+                        placeholderTextColor={colors.textMuted}
+                      />
+                      <View style={styles.minBadge}>
+                        <Text style={styles.minText}>Min: {formatMoney(item.pujaMinima)}</Text>
+                      </View>
                     </View>
+
+                    <TouchableOpacity
+                      style={[styles.bidBtn, (!canBid || submitting) && styles.bidBtnDisabled]}
+                      onPress={submitBid}
+                      disabled={!canBid || submitting}
+                      activeOpacity={0.86}
+                    >
+                      {submitting ? (
+                        <ActivityIndicator color={colors.white} />
+                      ) : (
+                        <Text style={styles.bidBtnText}>Pujar</Text>
+                      )}
+                    </TouchableOpacity>
                   </View>
 
-                  <TouchableOpacity
-                    style={[styles.bidBtn, (!canBid || submitting) && styles.bidBtnDisabled]}
-                    onPress={submitBid}
-                    disabled={!canBid || submitting}
-                    activeOpacity={0.86}
-                  >
-                    {submitting ? (
-                      <ActivityIndicator color={colors.white} />
-                    ) : (
-                      <Text style={styles.bidBtnText}>Pujar</Text>
-                    )}
-                  </TouchableOpacity>
+                  {item.pujaMaxima ? (
+                    <Text style={styles.termsText}>
+                      Maximo permitido: {formatMoney(item.pujaMaxima)}
+                    </Text>
+                  ) : (
+                    <Text style={styles.termsText}>Subasta sin maximo de puja para esta categoria.</Text>
+                  )}
                 </View>
-
-                {item.pujaMaxima ? (
-                  <Text style={styles.termsText}>
-                    Maximo permitido: {formatMoney(item.pujaMaxima)}
-                  </Text>
-                ) : (
-                  <Text style={styles.termsText}>Subasta sin maximo de puja para esta categoria.</Text>
-                )}
-              </View>
+              )}
 
               {eligibility?.montoDisponible !== undefined && eligibility?.montoDisponible !== null && (
                 <View style={styles.eligibilityBox}>
@@ -418,15 +436,17 @@ export default function CurrentItemScreen({ navigation, route }) {
                 </View>
               )}
 
-              <TouchableOpacity
-                style={styles.leaveBtn}
-                onPress={confirmAbandon}
-                activeOpacity={0.8}
-                disabled={leaving}
-              >
-                <MaterialIcons name="logout" size={16} color={colors.error} />
-                <Text style={styles.leaveText}>{leaving ? 'Saliendo...' : 'Abandonar Subasta'}</Text>
-              </TouchableOpacity>
+              {!spectator && (
+                <TouchableOpacity
+                  style={styles.leaveBtn}
+                  onPress={confirmAbandon}
+                  activeOpacity={0.8}
+                  disabled={leaving}
+                >
+                  <MaterialIcons name="logout" size={16} color={colors.error} />
+                  <Text style={styles.leaveText}>{leaving ? 'Saliendo...' : 'Abandonar Subasta'}</Text>
+                </TouchableOpacity>
+              )}
             </>
           ) : (
             <View style={styles.noItemBox}>
@@ -515,6 +535,25 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeightExtraBold,
     fontSize: typography.fontSizeXS,
     textTransform: 'uppercase',
+  },
+  spectatorNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: spacing.xxl,
+    marginTop: spacing.lg,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: 'rgba(15,163,177,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(15,163,177,0.18)',
+  },
+  spectatorNoticeText: {
+    flex: 1,
+    color: colors.textSecondary,
+    fontSize: typography.fontSizeXS,
+    fontWeight: typography.fontWeightMedium,
+    lineHeight: 18,
   },
   heroSection: {
     padding: spacing.xxl,

@@ -33,52 +33,6 @@ const getOnlineStatus = (auction) => {
 const filterByOnlineStatus = (items, status) =>
   items.filter((auction) => getOnlineStatus(auction) === status);
 
-const MOCK_AUCTIONS = [
-  {
-    id: 1,
-    fecha: '2026-06-10',
-    hora: '18:00:00',
-    estado: 'abierta',
-    estadoOnline: 'EN_VIVO',
-    categoria: 'oro',
-    moneda: 'ARS',
-    ubicacion: 'Salón Central, CABA',
-    subastador: { id: 1, nombre: 'Carlos Méndez' },
-  },
-  {
-    id: 2,
-    fecha: '2026-06-15',
-    hora: '20:00:00',
-    estado: 'abierta',
-    estadoOnline: 'PROGRAMADA',
-    categoria: 'platino',
-    moneda: 'USD',
-    ubicacion: 'Hotel Alvear, CABA',
-    subastador: { id: 2, nombre: 'Ana Rodríguez' },
-  },
-  {
-    id: 3,
-    fecha: '2026-06-20',
-    hora: '19:00:00',
-    estado: 'abierta',
-    estadoOnline: 'PROGRAMADA',
-    categoria: 'especial',
-    moneda: 'ARS',
-    ubicacion: 'Palais de Glace, CABA',
-    subastador: { id: 4, nombre: 'María García' },
-  },
-  {
-    id: 4,
-    fecha: '2026-06-10',
-    hora: '21:00:00',
-    estado: 'abierta',
-    estadoOnline: 'EN_VIVO',
-    categoria: 'plata',
-    moneda: 'ARS',
-    ubicacion: 'Centro de Arte, Córdoba',
-    subastador: { id: 3, nombre: 'Luis Martínez' },
-  },
-];
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
@@ -86,17 +40,17 @@ export default function HomeScreen({ navigation }) {
   const [auctions, setAuctions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [offlineMode, setOfflineMode] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
   const fetchAuctions = useCallback(async (estadoOnline) => {
     try {
-      setOfflineMode(false);
+      setHasError(false);
       const data = await listAuctions({ size: 100 });
       setAuctions(filterByOnlineStatus(data.content || data, estadoOnline));
     } catch {
-      setAuctions(filterByOnlineStatus(MOCK_AUCTIONS, estadoOnline));
-      setOfflineMode(true);
+      setAuctions([]);
+      setHasError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -180,22 +134,10 @@ export default function HomeScreen({ navigation }) {
         })}
       </View>
 
-      {offlineMode && (
-        <View style={styles.offlineBanner}>
-          <MaterialIcons name="wifi-off" size={14} color="#92400E" style={styles.offlineIcon} />
-          <Text style={styles.offlineText}>Sin conexión - mostrando datos de ejemplo</Text>
-        </View>
-      )}
-
       <View style={styles.contentArea}>
         {loading ? (
           <View style={styles.loadingState}>
             <ActivityIndicator size="large" color={colors.primaryContainer} />
-          </View>
-        ) : auctions.length === 0 ? (
-          <View style={styles.empty}>
-            <MaterialIcons name="gavel" size={48} color={colors.border} />
-            <Text style={styles.emptyText}>No hay subastas en este momento</Text>
           </View>
         ) : (
           <FlatList
@@ -207,7 +149,21 @@ export default function HomeScreen({ navigation }) {
                 onPress={() => navigation.navigate('AuctionDetail', { auctionId: item.id, auction: item })}
               />
             )}
-            contentContainerStyle={styles.list}
+            ListEmptyComponent={
+              hasError ? (
+                <View style={styles.offlineState}>
+                  <MaterialIcons name="wifi-off" size={36} color={colors.textMuted} />
+                  <Text style={styles.offlineTitle}>Sin conexión</Text>
+                  <Text style={styles.offlineMessage}>Verificá tu conexión y deslizá para reintentar.</Text>
+                </View>
+              ) : (
+                <View style={styles.offlineState}>
+                  <MaterialIcons name="gavel" size={48} color={colors.border} />
+                  <Text style={styles.emptyText}>No hay subastas en este momento</Text>
+                </View>
+              )
+            }
+            contentContainerStyle={auctions.length === 0 ? styles.listGrow : styles.list}
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
@@ -339,20 +295,6 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeightBold,
     color: colors.textSecondary,
   },
-  offlineBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    borderBottomWidth: 1,
-    borderBottomColor: '#FDE68A',
-    paddingHorizontal: spacing.xxl,
-    paddingVertical: spacing.sm,
-  },
-  offlineIcon: { marginRight: spacing.xs },
-  offlineText: {
-    fontSize: typography.fontSizeXS,
-    color: '#92400E',
-  },
   contentArea: {
     flex: 1,
   },
@@ -361,19 +303,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  empty: {
+  offlineState: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.lg,
+    paddingHorizontal: spacing.xxl,
+  },
+  offlineTitle: {
+    fontSize: typography.fontSizeLG,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  offlineMessage: {
+    fontSize: typography.fontSizeSM,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeightMedium,
+    textAlign: 'center',
   },
   emptyText: {
     fontSize: typography.fontSizeMD,
     color: colors.textSecondary,
     fontWeight: typography.fontWeightMedium,
+    textAlign: 'center',
   },
   list: {
     paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+  },
+  listGrow: {
+    flexGrow: 1,
     paddingBottom: spacing.md,
   },
 });

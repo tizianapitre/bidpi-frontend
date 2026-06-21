@@ -67,15 +67,18 @@ export default function SaleRequestsScreen({ navigation }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
 
   const load = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true);
+    setHasError(false);
     try {
       const result = await listSaleRequests();
       setItems(result);
-    } catch (err) {
-      Alert.alert('No se pudieron cargar', err?.message || 'Intenta nuevamente.');
+    } catch {
+      setItems([]);
+      setHasError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -229,7 +232,13 @@ export default function SaleRequestsScreen({ navigation }) {
             <Text style={styles.newRequestText}>Nueva solicitud</Text>
           </TouchableOpacity>
 
-          {items.length === 0 ? (
+          {hasError ? (
+            <View style={styles.offlineBox}>
+              <MaterialIcons name="wifi-off" size={36} color={colors.textMuted} />
+              <Text style={styles.offlineTitle}>Sin conexión</Text>
+              <Text style={styles.offlineText}>Verificá tu conexión y deslizá para reintentar.</Text>
+            </View>
+          ) : items.length === 0 ? (
             <View style={styles.emptyBox}>
               <MaterialIcons name="inventory-2" size={36} color={colors.primaryContainer} />
               <Text style={styles.emptyTitle}>Todavia no tenes solicitudes</Text>
@@ -287,6 +296,26 @@ const styles = StyleSheet.create({
     fontSize: typography.fontSizeSM,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
+  },
+  offlineBox: {
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    padding: spacing.xxxl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: spacing.md,
+  },
+  offlineTitle: {
+    color: colors.textPrimary,
+    fontWeight: typography.fontWeightExtraBold,
+    fontSize: typography.fontSizeLG,
+  },
+  offlineText: {
+    color: colors.textSecondary,
+    fontSize: typography.fontSizeSM,
+    fontWeight: typography.fontWeightMedium,
+    textAlign: 'center',
   },
   emptyBox: {
     alignItems: 'center',

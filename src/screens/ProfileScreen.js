@@ -62,6 +62,7 @@ export default function ProfileScreen({ navigation }) {
   const { user, token, logout, isAuthenticated } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [profileError, setProfileError] = useState(false);
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
 
   useEffect(() => {
@@ -70,9 +71,10 @@ export default function ProfileScreen({ navigation }) {
       return;
     }
 
+    setProfileError(false);
     getMe()
-      .then(setProfile)
-      .catch(() => setProfile(null))
+      .then((data) => { setProfile(data); })
+      .catch(() => setProfileError(true))
       .finally(() => setLoadingProfile(false));
   }, [isAuthenticated, navigation]);
 
@@ -144,6 +146,12 @@ export default function ProfileScreen({ navigation }) {
             <ActivityIndicator size="small" color={colors.primaryContainer} />
             <Text style={styles.loadingText}>Cargando datos...</Text>
           </View>
+        ) : profileError ? (
+          <View style={styles.offlineCard}>
+            <MaterialIcons name="wifi-off" size={28} color={colors.textMuted} />
+            <Text style={styles.offlineCardTitle}>Sin conexión</Text>
+            <Text style={styles.offlineCardMessage}>No se pudieron cargar tus datos. Verificá tu conexión.</Text>
+          </View>
         ) : (
           <View style={styles.dataCard}>
             <View style={styles.dataRow}>
@@ -170,85 +178,89 @@ export default function ProfileScreen({ navigation }) {
 
         {/* Botones de acción */}
         <View style={styles.actions}>
-          <TouchableOpacity
-            style={styles.actionWrapper}
-            onPress={() => navigation.navigate('PaymentMethods')}
-            activeOpacity={0.88}
-          >
-            <LinearGradient
-              colors={['#0FA3B1', '#81DC5A']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.actionBtn}
-            >
-              <MaterialIcons name="payment" size={20} color="#fff" style={styles.actionIcon} />
-              <Text style={styles.actionBtnText}>Mis Métodos de Pago</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+          {!profileError && (
+            <>
+              <TouchableOpacity
+                style={styles.actionWrapper}
+                onPress={() => navigation.navigate('PaymentMethods')}
+                activeOpacity={0.88}
+              >
+                <LinearGradient
+                  colors={['#0FA3B1', '#81DC5A']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.actionBtn}
+                >
+                  <MaterialIcons name="payment" size={20} color="#fff" style={styles.actionIcon} />
+                  <Text style={styles.actionBtnText}>Mis Métodos de Pago</Text>
+                </LinearGradient>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.actionWrapper}
-            onPress={() => navigation.navigate('SaleRequestCreate')}
-            activeOpacity={0.88}
-          >
-            <LinearGradient
-              colors={['#0FA3B1', '#81DC5A']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.actionBtn}
-            >
-              <MaterialIcons name="add-box" size={20} color="#fff" style={styles.actionIcon} />
-              <Text style={styles.actionBtnText}>Solicitar publicar articulo</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionWrapper}
+                onPress={() => navigation.navigate('SaleRequestCreate')}
+                activeOpacity={0.88}
+              >
+                <LinearGradient
+                  colors={['#0FA3B1', '#81DC5A']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.actionBtn}
+                >
+                  <MaterialIcons name="add-box" size={20} color="#fff" style={styles.actionIcon} />
+                  <Text style={styles.actionBtnText}>Solicitar publicar articulo</Text>
+                </LinearGradient>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.actionWrapper}
-            onPress={() => navigation.navigate('SaleRequests')}
-            activeOpacity={0.88}
-          >
-            <LinearGradient
-              colors={['#0FA3B1', '#81DC5A']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.actionBtn}
-            >
-              <MaterialIcons name="list-alt" size={20} color="#fff" style={styles.actionIcon} />
-              <Text style={styles.actionBtnText}>Ver mis solicitudes</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionWrapper}
+                onPress={() => navigation.navigate('SaleRequests')}
+                activeOpacity={0.88}
+              >
+                <LinearGradient
+                  colors={['#0FA3B1', '#81DC5A']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.actionBtn}
+                >
+                  <MaterialIcons name="list-alt" size={20} color="#fff" style={styles.actionIcon} />
+                  <Text style={styles.actionBtnText}>Ver mis solicitudes</Text>
+                </LinearGradient>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.actionWrapper}
-            onPress={() => navigation.navigate('Purchases')}
-            activeOpacity={0.88}
-          >
-            <LinearGradient
-              colors={['#0FA3B1', '#81DC5A']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.actionBtn}
-            >
-              <MaterialIcons name="shopping-bag" size={20} color="#fff" style={styles.actionIcon} />
-              <Text style={styles.actionBtnText}>Mis Compras</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionWrapper}
+                onPress={() => navigation.navigate('Purchases')}
+                activeOpacity={0.88}
+              >
+                <LinearGradient
+                  colors={['#0FA3B1', '#81DC5A']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.actionBtn}
+                >
+                  <MaterialIcons name="shopping-bag" size={20} color="#fff" style={styles.actionIcon} />
+                  <Text style={styles.actionBtnText}>Mis Compras</Text>
+                </LinearGradient>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.actionWrapper}
-            onPress={() => navigation.navigate('Penalties')}
-            activeOpacity={0.88}
-          >
-            <LinearGradient
-              colors={['#0FA3B1', '#81DC5A']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.actionBtn}
-            >
-              <MaterialIcons name="warning" size={20} color="#fff" style={styles.actionIcon} />
-              <Text style={styles.actionBtnText}>Pagar multas</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionWrapper}
+                onPress={() => navigation.navigate('Penalties')}
+                activeOpacity={0.88}
+              >
+                <LinearGradient
+                  colors={['#0FA3B1', '#81DC5A']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.actionBtn}
+                >
+                  <MaterialIcons name="warning" size={20} color="#fff" style={styles.actionIcon} />
+                  <Text style={styles.actionBtnText}>Pagar multas</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </>
+          )}
 
           <TouchableOpacity
             style={styles.logoutBtn}
@@ -377,6 +389,34 @@ const styles = StyleSheet.create({
     color: '#267200',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
+  },
+
+  offlineCard: {
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    marginHorizontal: spacing.xxl,
+    borderRadius: 20,
+    paddingVertical: spacing.xxxl,
+    paddingHorizontal: spacing.xxl,
+    marginBottom: spacing.xxl,
+    gap: spacing.md,
+    shadowColor: '#191C1D',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  offlineCardTitle: {
+    fontSize: typography.fontSizeLG,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  offlineCardMessage: {
+    fontSize: typography.fontSizeSM,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeightMedium,
+    textAlign: 'center',
+    lineHeight: 20,
   },
 
   // Loading

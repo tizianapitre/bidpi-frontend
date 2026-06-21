@@ -149,12 +149,14 @@ export default function MyAuctionsScreen({ navigation }) {
           <Text style={styles.subtitle}>Tus registros activos e historial reciente</Text>
         </View>
 
-        {error && (
-          <View style={styles.errorBox}>
-            <MaterialIcons name="error-outline" size={18} color={colors.error} />
-            <Text style={styles.errorText}>{error}</Text>
+        {error ? (
+          <View style={styles.offlineState}>
+            <MaterialIcons name="wifi-off" size={36} color={colors.textMuted} />
+            <Text style={styles.offlineTitle}>Sin conexión</Text>
+            <Text style={styles.offlineMessage}>Verificá tu conexión y deslizá para reintentar.</Text>
           </View>
-        )}
+        ) : (
+          <>
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Subastas Registradas</Text>
@@ -295,6 +297,8 @@ export default function MyAuctionsScreen({ navigation }) {
               />
             ))}
           </View>
+        )}
+          </>
         )}
       </ScrollView>
 
@@ -628,23 +632,23 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: typography.fontWeightMedium,
   },
-  errorBox: {
-    flexDirection: 'row',
+  offlineState: {
     alignItems: 'center',
-    gap: spacing.sm,
-    marginHorizontal: spacing.xxl,
-    marginTop: spacing.lg,
-    padding: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.errorLight,
-    borderWidth: 1,
-    borderColor: colors.errorBorder,
+    justifyContent: 'center',
+    paddingVertical: spacing.huge,
+    paddingHorizontal: spacing.xxl,
+    gap: spacing.lg,
   },
-  errorText: {
-    flex: 1,
-    color: colors.error,
+  offlineTitle: {
+    fontSize: typography.fontSizeLG,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  offlineMessage: {
     fontSize: typography.fontSizeSM,
+    color: colors.textSecondary,
     fontWeight: typography.fontWeightMedium,
+    textAlign: 'center',
   },
   metricsRow: {
     flexDirection: 'row',

@@ -85,14 +85,13 @@ export default function PurchasesScreen({ navigation }) {
             <Text style={styles.subtitle}>Productos ganados y seguros asociados</Text>
           </View>
 
-          {error && (
-            <View style={styles.errorBox}>
-              <MaterialIcons name="error-outline" size={18} color={colors.error} />
-              <Text style={styles.errorText}>{error}</Text>
+          {error ? (
+            <View style={styles.offlineState}>
+              <MaterialIcons name="wifi-off" size={36} color={colors.textMuted} />
+              <Text style={styles.offlineTitle}>Sin conexión</Text>
+              <Text style={styles.offlineMessage}>Verificá tu conexión y deslizá para reintentar.</Text>
             </View>
-          )}
-
-          {purchases.length === 0 ? (
+          ) : purchases.length === 0 ? (
             <View style={styles.emptyState}>
               <MaterialIcons name="shopping-bag" size={36} color={colors.textMuted} />
               <Text style={styles.emptyTitle}>Todavia no tenes compras</Text>
@@ -184,18 +183,27 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: typography.fontWeightMedium,
   },
-  errorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  offlineState: {
     margin: spacing.xxl,
-    padding: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.errorLight,
+    padding: spacing.xl,
+    borderRadius: radii.lg,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.errorBorder,
+    borderColor: colors.border,
+    alignItems: 'center',
+    gap: spacing.md,
   },
-  errorText: { flex: 1, color: colors.error, fontSize: typography.fontSizeSM },
+  offlineTitle: {
+    fontSize: typography.fontSizeLG,
+    fontWeight: typography.fontWeightExtraBold,
+    color: colors.textPrimary,
+  },
+  offlineMessage: {
+    fontSize: typography.fontSizeSM,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeightMedium,
+    textAlign: 'center',
+  },
   list: {
     gap: spacing.md,
     paddingHorizontal: spacing.xxl,

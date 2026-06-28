@@ -8,6 +8,10 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
+  Image,
+  Modal,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AppConfirmDialog from '../components/AppConfirmDialog';
@@ -15,6 +19,8 @@ import BottomNavBar from '../components/BottomNavBar';
 import { useAuth } from '../context/AuthContext';
 import { getMe } from '../services/authService';
 import { colors, spacing, typography } from '../theme';
+import * as ImagePicker from 'expo-image-picker';
+import { getProfilePhotoUri, saveProfilePhotoUri } from '../utils/storage';
 
 const PAIS_MAP = {
   54: 'Argentina',
@@ -65,6 +71,10 @@ export default function ProfileScreen({ navigation }) {
   const [profileError, setProfileError] = useState(false);
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
 
+  // Cambio de foto de perfil
+  const [profilePhotoUri, setProfilePhotoUri] = useState(null);
+  const [pickerTarget, setPickerTarget] = useState(null);
+
   useEffect(() => {
     if (!isAuthenticated) {
       navigation.getParent()?.navigate('Auth');
@@ -77,6 +87,95 @@ export default function ProfileScreen({ navigation }) {
       .catch(() => setProfileError(true))
       .finally(() => setLoadingProfile(false));
   }, [isAuthenticated, navigation]);
+
+
+  // Cargar foto de perfil desde almacenamiento local
+  useEffect(() => {
+  if (!user?.id) return;
+
+  getProfilePhotoUri(user.id)
+    .then(setProfilePhotoUri)
+    .catch(() => setProfilePhotoUri(null));
+  }, [user?.id]);
+
+  const openPickerOptions = () => setPickerTarget('profilePhoto');
+const closePickerOptions = () => setPickerTarget(null);
+
+const savePickedProfilePhoto = async (asset) => {
+  if (!user?.id || !asset?.uri) return;
+
+  await saveProfilePhotoUri(user.id, asset.uri);
+  setProfilePhotoUri(asset.uri);
+};
+
+const chooseCamera = () => {
+  closePickerOptions();
+  pickFromCamera();
+};
+
+const chooseLibrary = () => {
+  closePickerOptions();
+  pickFromLibrary();
+};
+
+const pickFromCamera = async () => {
+  try {
+    const { status, canAskAgain } = await ImagePicker.requestCameraPermissionsAsync();
+
+    if (status !== 'granted') {
+      Alert.alert(
+        'Camara no disponible',
+        canAskAgain
+          ? 'Habilita el permiso de camara para sacar tu foto de perfil.'
+          : 'El permiso de camara esta bloqueado. Habilitalo desde la configuracion del telefono.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      mediaTypes: 'images',
+      quality: 0.55,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+
+    if (!result.canceled && result.assets?.[0]) {
+      await savePickedProfilePhoto(result.assets[0]);
+    }
+  } catch {
+    Alert.alert('Camara no disponible', 'No se pudo abrir la camara en este dispositivo.');
+  }
+};
+
+const pickFromLibrary = async () => {
+  try {
+    const { status, canAskAgain } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (status !== 'granted') {
+      Alert.alert(
+        'Galeria no disponible',
+        canAskAgain
+          ? 'Habilita el acceso a tus fotos para elegir tu foto de perfil.'
+          : 'El permiso de galeria esta bloqueado. Habilitalo desde la configuracion del telefono.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: 'images',
+      quality: 0.55,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+
+    if (!result.canceled && result.assets?.[0]) {
+      await savePickedProfilePhoto(result.assets[0]);
+    }
+  } catch {
+    Alert.alert('Galeria no disponible', 'No se pudo abrir la galeria en este dispositivo.');
+  }
+  };
+
 
   const handleLogout = () => {
     setLogoutDialogVisible(true);
@@ -110,7 +209,11 @@ export default function ProfileScreen({ navigation }) {
         <View style={styles.topSpacer} />
         <Text style={styles.topLogo}>bidpi</Text>
         <View style={styles.avatarSmall}>
-          <Text style={styles.avatarSmallText}>{inicial}</Text>
+          {profilePhotoUri ? (
+            <Image source={{ uri: profilePhotoUri }} style={styles.avatarSmallImage} />
+           ) : (
+            <Text style={styles.avatarSmallText}>{inicial}</Text>
+          )}
         </View>
       </View>
 
@@ -121,16 +224,26 @@ export default function ProfileScreen({ navigation }) {
       >
         {/* Héroe de perfil */}
         <View style={styles.hero}>
-          <LinearGradient
-            colors={['#0FA3B1', '#81DC5A']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatarRing}
-          >
-            <View style={styles.avatarInner}>
-              <Text style={styles.avatarInitial}>{inicial}</Text>
-            </View>
-          </LinearGradient>
+          <TouchableOpacity onPress={openPickerOptions} activeOpacity={0.85}>
+            <LinearGradient
+                colors={['#0FA3B1', '#81DC5A']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.avatarRing}
+              >
+              <View style={styles.avatarInner}>
+                {profilePhotoUri ? (
+                  <Image source={{ uri: profilePhotoUri }} style={styles.avatarImage} />
+                ) : (
+                  <Text style={styles.avatarInitial}>{inicial}</Text>
+                )}
+              </View>
+
+              <View style={styles.avatarEditBadge}>
+                <MaterialIcons name="photo-camera" size={16} color="#fff" />
+              </View> 
+            </LinearGradient>
+          </TouchableOpacity>
 
           <Text style={styles.heroName}>{nombre}</Text>
 
@@ -272,6 +385,41 @@ export default function ProfileScreen({ navigation }) {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={!!pickerTarget}
+        transparent
+        animationType="fade"
+        onRequestClose={closePickerOptions}
+      >
+        <Pressable style={styles.modalOverlay} onPress={closePickerOptions}>
+          <Pressable style={styles.sourceSheet}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>Agregar foto</Text>
+            <Text style={styles.sheetText}>Saca una foto ahora o elegi una imagen de tu galeria.</Text>
+
+            <TouchableOpacity style={styles.sourceOption} onPress={chooseCamera} activeOpacity={0.8}>
+              <View style={styles.sourceIcon}>
+                <MaterialIcons name="photo-camera" size={22} color={colors.primaryContainer} />
+              </View>
+              <View style={styles.sourceTextBlock}>
+                <Text style={styles.sourceTitle}>Camara</Text>
+                <Text style={styles.sourceSubtitle}>Tomar una foto de perfil</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.sourceOption} onPress={chooseLibrary} activeOpacity={0.8}>
+              <View style={styles.sourceIcon}>
+                <MaterialIcons name="photo-library" size={22} color={colors.primaryContainer} />
+              </View>
+              <View style={styles.sourceTextBlock}>
+                <Text style={styles.sourceTitle}>Galeria</Text>
+                <Text style={styles.sourceSubtitle}>Elegir una imagen existente</Text>
+              </View>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <AppConfirmDialog
         visible={logoutDialogVisible}
@@ -521,4 +669,100 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
+  avatarSmallImage: {
+  width: '100%',
+  height: '100%',
+  borderRadius: 20,
+},
+
+avatarImage: {
+  width: '100%',
+  height: '100%',
+  borderRadius: 9999,
+},
+
+// Foto de perfil
+avatarEditBadge: {
+  position: 'absolute',
+  right: 0,
+  bottom: 0,
+  width: 32,
+  height: 32,
+  borderRadius: 16,
+  backgroundColor: colors.primaryContainer,
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderWidth: 2,
+  borderColor: '#fff',
+},
+
+modalOverlay: {
+  flex: 1,
+  justifyContent: 'flex-end',
+  backgroundColor: 'rgba(25,28,29,0.35)',
+},
+
+sourceSheet: {
+  backgroundColor: '#fff',
+  borderTopLeftRadius: 24,
+  borderTopRightRadius: 24,
+  paddingHorizontal: spacing.xxl,
+  paddingTop: spacing.lg,
+  paddingBottom: spacing.xxxl,
+},
+
+sheetHandle: {
+  width: 42,
+  height: 4,
+  borderRadius: 9999,
+  backgroundColor: colors.border,
+  alignSelf: 'center',
+  marginBottom: spacing.lg,
+},
+
+sheetTitle: {
+  color: colors.textPrimary,
+  fontSize: typography.fontSizeXL,
+  fontWeight: typography.fontWeightExtraBold,
+  marginBottom: spacing.xs,
+},
+
+sheetText: {
+  color: colors.textSecondary,
+  fontSize: typography.fontSizeSM,
+  marginBottom: spacing.xl,
+},
+
+sourceOption: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingVertical: spacing.md,
+},
+
+sourceIcon: {
+  width: 44,
+  height: 44,
+  borderRadius: 22,
+  backgroundColor: colors.surfaceContainer,
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginRight: spacing.md,
+},
+
+sourceTextBlock: {
+  flex: 1,
+},
+
+sourceTitle: {
+  color: colors.textPrimary,
+  fontSize: typography.fontSizeMD,
+  fontWeight: typography.fontWeightExtraBold,
+},
+
+sourceSubtitle: {
+  color: colors.textMuted,
+  fontSize: typography.fontSizeSM,
+  fontWeight: typography.fontWeightMedium,
+},
+
 });

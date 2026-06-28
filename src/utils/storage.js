@@ -6,6 +6,8 @@ const PENDING_EMAIL_KEY      = '@bidpi_pending_email';
 const PENDING_CLIENTEID_KEY  = '@bidpi_pending_clienteid';
 const PENDING_CODE_KEY       = '@bidpi_pending_code';
 const REGISTRATION_STEP_KEY  = '@bidpi_registration_step';
+// Foto de perfil
+const PROFILE_PHOTO_URI_PREFIX = '@bidpi_profile_photo_uri:';
 
 // ─── Sesión autenticada ───────────────────────────────────────────────────────
 export const saveToken = (token) => AsyncStorage.setItem(TOKEN_KEY, token);
@@ -18,6 +20,21 @@ export const getUser  = async () => {
   return raw ? JSON.parse(raw) : null;
 };
 export const removeUser = () => AsyncStorage.removeItem(USER_KEY);
+
+
+
+const profilePhotoKey = (userId) => `${PROFILE_PHOTO_URI_PREFIX}${userId}`;
+
+export const saveProfilePhotoUri = (userId, uri) =>
+  AsyncStorage.setItem(profilePhotoKey(userId), uri);
+
+export const getProfilePhotoUri = (userId) =>
+  AsyncStorage.getItem(profilePhotoKey(userId));
+
+export const removeProfilePhotoUri = (userId) =>
+  AsyncStorage.removeItem(profilePhotoKey(userId));
+
+
 
 export const clearSession = () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
 

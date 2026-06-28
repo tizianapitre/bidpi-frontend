@@ -226,11 +226,11 @@ const pickFromLibrary = async () => {
         <View style={styles.hero}>
           <TouchableOpacity onPress={openPickerOptions} activeOpacity={0.85}>
             <LinearGradient
-                colors={['#0FA3B1', '#81DC5A']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.avatarRing}
-              >
+              colors={['#0FA3B1', '#81DC5A']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.avatarRing}
+            >
               <View style={styles.avatarInner}>
                 {profilePhotoUri ? (
                   <Image source={{ uri: profilePhotoUri }} style={styles.avatarImage} />
@@ -238,10 +238,6 @@ const pickFromLibrary = async () => {
                   <Text style={styles.avatarInitial}>{inicial}</Text>
                 )}
               </View>
-
-              <View style={styles.avatarEditBadge}>
-                <MaterialIcons name="photo-camera" size={16} color="#fff" />
-              </View> 
             </LinearGradient>
           </TouchableOpacity>
 
@@ -251,7 +247,13 @@ const pickFromLibrary = async () => {
             <MaterialIcons name="stars" size={14} color="#267200" style={{ marginRight: 5 }} />
             <Text style={styles.categoryBadgeText}>{catLabel}</Text>
           </View>
+
+          <TouchableOpacity onPress={openPickerOptions} activeOpacity={0.7} style={styles.changePhotoLink}>
+            <Text style={styles.changePhotoLinkText}>Cambiar foto de perfil</Text>
+          </TouchableOpacity>
         </View>
+
+        
 
         {/* Datos del usuario */}
         {loadingProfile ? (
@@ -682,20 +684,6 @@ avatarImage: {
 },
 
 // Foto de perfil
-avatarEditBadge: {
-  position: 'absolute',
-  right: 0,
-  bottom: 0,
-  width: 32,
-  height: 32,
-  borderRadius: 16,
-  backgroundColor: colors.primaryContainer,
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderWidth: 2,
-  borderColor: '#fff',
-},
-
 modalOverlay: {
   flex: 1,
   justifyContent: 'flex-end',
@@ -763,6 +751,18 @@ sourceSubtitle: {
   color: colors.textMuted,
   fontSize: typography.fontSizeSM,
   fontWeight: typography.fontWeightMedium,
+},
+
+changePhotoLink: {
+  marginTop: spacing.md,
+  paddingVertical: spacing.xs,
+},
+
+changePhotoLinkText: {
+  color: colors.primaryContainer,
+  fontSize: typography.fontSizeSM,
+  fontWeight: typography.fontWeightBold,
+  textDecorationLine: 'underline',
 },
 
 });

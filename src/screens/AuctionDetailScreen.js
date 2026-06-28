@@ -236,6 +236,23 @@ export default function AuctionDetailScreen({ navigation, route }) {
             navigation.navigate('PaymentMethods');
           },
         });
+        
+      // Usuario tiene multa 
+      } else if (
+        requestError?.status === 403 &&
+        normalizedMessage.includes('multa')
+      ) {
+        setPaymentModalVisible(false);
+        showRegistrationNotice({
+          title: 'Tenés una multa pendiente',
+          message: 'Para registrarte en una subasta, primero tenés que resolver tus multas pendientes.',
+          iconName: 'gavel',
+          tone: 'warning',
+          cancelLabel: 'Seguir explorando',
+          confirmLabel: 'Ver multas',
+          onConfirm: () => navigation.navigate('Penalties'),
+        });
+
       } else {
         showRegistrationNotice({
           title: 'No pudimos completar el registro',

@@ -236,6 +236,28 @@ export default function AuctionDetailScreen({ navigation, route }) {
             navigation.navigate('PaymentMethods');
           },
         });
+        
+        // Validacion de moneda y medio de pago
+      } else if (
+          requestError?.status === 422 &&
+          (
+            normalizedMessage.includes('moneda') ||
+            normalizedMessage.includes('no opera')
+          )
+      ) {
+        showRegistrationNotice({
+          title: 'Medio de pago incompatible',
+          message: 'El medio seleccionado no opera en la moneda de esta subasta. Elegí otro medio de pago para poder registrarte.',
+          iconName: 'currency-exchange',
+          tone: 'warning',
+          cancelLabel: 'Elegir otro',
+          confirmLabel: 'Ver medios de pago',
+          onConfirm: () => {
+            setPaymentModalVisible(false);
+            navigation.navigate('PaymentMethods');
+          },
+        }); 
+    
       } else {
         showRegistrationNotice({
           title: 'No pudimos completar el registro',
